@@ -47,6 +47,9 @@ PRESETS = [("Native AA", 0), ("Quality (x1.5)", 1), ("Balanced (x1.7)", 2),
 # bbport.ini "frame_gen": FSR 3.1 interpolation on any GPU (DLSS FG needs the Windows DLL).
 # The capture runs inside the temporal upscaler, so it only works with the upscaler on.
 FRAME_GEN = [("Выкл", "off"), ("FSR 3 (любая видеокарта)", "fsr3")]
+# gamescope gives the game its own fullscreen display; the DLSS 5 layer runs at this size too.
+GAMESCOPE_RES = [("Off (desktop size)", ""), ("1920×1080", "1920x1080"),
+                 ("2560×1440", "2560x1440"), ("1280×720", "1280x720")]
 OUTPUT_RES = [("1280×720 (Steam Deck)", "1280x720"), ("1920×1080", "1920x1080"), ("2560×1440", "2560x1440"), ("3840×2160", "3840x2160")]
 # bbport's effect switches (effect_* keys) are Bloodborne XML patches: they never match the
 # Uncharted eboot, so they are not offered here. The port's own tweaks are pattern-matched.
@@ -97,6 +100,7 @@ DEFAULTS = {
     "vk_validation": False,
     "extra_env": "",
     "dlss5": False,
+    "gamescope_res": "",
 }
 
 # bbport.ini keys the launcher edits; the rest of the file is kept.
@@ -207,6 +211,9 @@ def game_environment(s):
         env["BB_VK_VALIDATION"] = "1"
     if s.get("dlss5"):
         env["BB_DLSS_NR"] = "layer"
+    if s.get("gamescope_res"):
+        env["BB_GAMESCOPE_RES"] = s["gamescope_res"]
+        env["BB_GAMESCOPE_HZ"] = str(s.get("vblank") or 120)
     for item in s["extra_env"].split():
         if "=" in item:
             key, value = item.split("=", 1)
@@ -408,6 +415,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         screen.add(self.present_row)
         self.hdr_row = Adw.SwitchRow(title=tr("Разрешить HDR"), active=self.settings["hdr"])
         screen.add(self.hdr_row)
+        self.gamescope_row = combo_row(
+            "Fullscreen size (gamescope)",
+            tr("Fullscreen at this size while the desktop keeps its own; the DLSS 5 layer runs at it too."),
+            GAMESCOPE_RES, self.settings.get("gamescope_res", ""))
+        screen.add(self.gamescope_row)
         page.add(screen)
 
         upscaler = Adw.PreferencesGroup(
@@ -627,6 +639,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         s["vk_validation"] = self.validation_row.get_active()
         s["extra_env"] = self.extra_row.get_text().strip()
         s["dlss5"] = self.dlss5_row.get_active()
+        s["gamescope_res"] = combo_value(self.gamescope_row)
         s["mods_enabled"] = self.mods_enabled_row.get_active()
         self.save_mod_profile()
         self.save_patch_profile()

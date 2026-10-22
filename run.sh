@@ -43,6 +43,18 @@ if [ -z "${BB_DLSS_NR:-}" ] && [ -f "${BB_CONFIG:-}" ]; then
     nr_ini=$(sed -n 's/^dlss_nr=//p' "$BB_CONFIG" | tail -n 1)
     [ -n "$nr_ini" ] && export BB_DLSS_NR="$nr_ini"
 fi
+# Fullscreen at a chosen resolution while the desktop keeps its own: re-exec under gamescope.
+# The game and the DLSS 5 layer then see a 1920x1080 display instead of the desktop size.
+if [ -n "${BB_GAMESCOPE_RES:-}" ] && [ -z "${BB_GAMESCOPE_ACTIVE:-}" ]; then
+    if command -v gamescope >/dev/null 2>&1; then
+        export BB_GAMESCOPE_ACTIVE=1
+        gw=${BB_GAMESCOPE_RES%x*}
+        gh=${BB_GAMESCOPE_RES#*x}
+        exec gamescope -W "$gw" -H "$gh" -f -r "${BB_GAMESCOPE_HZ:-120}" -- "$0" "$@"
+    else
+        echo "DLSS 5: gamescope is not installed; running at the desktop resolution" >&2
+    fi
+fi
 # DLSS 5 Neural Rendering (BB_DLSS_NR):
 #   1     the port's own NGX feature 18 - needs libnvidia-ngx-dlssnr.so, which NVIDIA does not
 #         publish; without it the in-game pass logs the reason and does nothing.
