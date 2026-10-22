@@ -14,8 +14,9 @@
 extern "C" {
 #endif
 
-// 2: DLSS Frame Generation (the FrameGen* members; an ABI 1 bridge has DLSS only).
-#define BBPORT_DLSS_BRIDGE_ABI 2
+// 3: DLSS 5 Neural Rendering (the Nr* members; an ABI 1 bridge has DLSS only, an ABI 2 bridge
+// adds Frame Generation).
+#define BBPORT_DLSS_BRIDGE_ABI 3
 
 typedef void (*BbDlssLogFn)(int warning, const char* message);
 
@@ -77,6 +78,27 @@ typedef struct BbDlssgEvaluate {
     uint32_t multi_frame_index; // 1 .. multi_frame_count, in order
 } BbDlssgEvaluate;
 
+// DLSS 5 Neural Rendering (NGX feature 18): a full-frame stage after the upscaler. The model is
+// NVIDIA's libnvidia-ngx-dlssnr.so.<version> (Linux) / nvngx_dlssnr.dll (Windows), which is not
+// part of the public SDK: without it the feature is simply unavailable.
+typedef struct BbDlssNrFeature {
+    uint32_t width;  // input and output: NR does not change the resolution
+    uint32_t height;
+    int32_t hdr;              // 1: linear HDR colour
+    int32_t depth_inverted;   // 1: reverse-Z depth
+} BbDlssNrFeature;
+
+typedef struct BbDlssNrEvaluate {
+    BbDlssImage color;  // sampled, the upscaled frame
+    BbDlssImage depth;  // sampled, hardware depth
+    BbDlssImage motion; // sampled, render-resolution pixels, current to previous
+    BbDlssImage output; // storage, general layout; must differ from color
+    float jitter_x;
+    float jitter_y;
+    int32_t reset;
+    float frame_ms;
+} BbDlssNrEvaluate;
+
 typedef struct BbDlssApi {
     uint32_t abi;
     // UTF-16 paths: the directory with nvngx_dlss.dll, and a writable data directory.
@@ -103,6 +125,12 @@ typedef struct BbDlssApi {
     int32_t (*FrameGenEvaluate)(VkCommandBuffer command, const BbDlssgEvaluate* evaluate);
     // The caller must have waited for the GPU work that used the feature.
     void (*FrameGenRelease)(void);
+    // ABI 3. 1 when the Neural Rendering model was found and the device can run it.
+    int32_t (*NrAvailable)(void);
+    int32_t (*NrCreate)(VkCommandBuffer command, const BbDlssNrFeature* feature);
+    int32_t (*NrEvaluate)(VkCommandBuffer command, const BbDlssNrEvaluate* evaluate);
+    // The caller must have waited for the GPU work that used the feature.
+    void (*NrRelease)(void);
 } BbDlssApi;
 
 typedef const BbDlssApi* (*BbDlssGetApiFn)(void);

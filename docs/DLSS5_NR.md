@@ -94,78 +94,70 @@ dlssnr_vk_init / dlssnr_vk_create  (OptiScaler's Windows forwarder)  ->  nvngx_d
    `Reserved18`. The Vulkan parameter contract (which tags the model wants, their formats and
    layouts) is undocumented. The modding ecosystem reverse-engineered enough of it for D3D12 and,
    through a custom forwarder, for Vulkan — nothing of that is in a form this port can rely on.
-3. **The sanctioned model channel fails here.** The driver ships `nvidia-ngx-updater`, which
-   downloads models into `ngx_models_path`. Enabled through `~/.config/nvidia-ngx-conf.json`
-   (`allow_ngx_updater: true`), it creates the models directory and then fails to fetch NVIDIA's
-   server config (`curl status=22`, 0-byte `Linux_amd64_nvngx_server_config.txt`). With
-   `__NGX_LOG_LEVEL=3` its own log (`user/dlss-models/models/nvngx_update.log`) shows the failure
-   before any feature is named:
-
-   ```text
-   [processSystemInfo] found gpu arch 0x1b0 driver r615.78
-   [downloadFile] curl failed: HTTP response code said error
-   [DownloadAppIndependentFiles] error: Failed to download file nvngx_server_config
-   ```
-
-   So even the app-independent path never reaches a feature list; the updater is not a way to get
-   the model on this system today. NGX itself did learn the path: it searches
-   `user/dlss-models/models/dlss/versions/0/files` for feature modules.
+3. **The NGX update service has no `dlssnr` package either.** The driver's `nvidia-ngx-updater`
+   fails before it names a feature (`Failed to download file nvngx_server_config`), so the public
+   bucket was enumerated directly instead. `https://ngx.download.nvidia.com/` is
+   `ngx-ota-nvidia-com`, a public S3 listing. Its two tenants
+   (`257a0e72-...`, `d6e9b45e-...`) serve feature sets `dlss`, `dlssd`, `dlssg`, `dlss_override`,
+   `dlisp`, `sl_sdk_0`, `nvbcast`, `rise`, ... — and **no `dlssnr` directory and no NR entry in
+   either `nvngx_server_config.txt`** (the listing is capped at 1000 keys, but the configs are
+   authoritative and name every feature the service distributes). The bucket also hosts the
+   `nvngx_mapping.json` / `nvngx_deny_list.txt` files; the Linux mapping is `[]`.
 4. **The public SDK does not carry it either.** The newest release (310.9.16, 2026-10-16) ships
    `libnvidia-ngx-dlss`, `-dlssd` and `-dlssg` for Linux; no `-dlssnr`.
 
-## What is in this branch
+## Implemented in the port
 
-| Path | What it does |
-|---|---|
-| `tools/dlss5_probe.cpp` | Standalone probe: NGX init, feature 18 capability query, device extension requirements, control `CreateFeature1(1)`, `CreateFeature1(18)`. Run it and read the verdict. |
-| `tools/dlss_bridge_smoke.cpp` | Exercises the port's own bridge path (load `libbbport_dlss.so`, configure, create the device, initialise NGX, create a DLSS feature). |
-| `build.sh` | Builds `out/dlss5_probe`, the bridge and the smoke test when `DLSS_SDK_ROOT` points at a DLSS SDK checkout. |
-| `docs/DLSS5_NR.md` | This file: evidence, blockers, integration plan. |
+The port-side work is done; only NVIDIA's model is missing. Two routes are wired:
 
-## Prerequisite that landed with this branch: DLSS SR on Linux
+| Path | State |
+| --- | --- |
+| `gpu/dlss_bridge` ABI 3 | `NrAvailable`, `NrCreate`, `NrEvaluate`, `NrRelease`. Queries `DLSSNR.Available`, merges feature 18's device extensions, creates it with `NVSDK_NGX_VULKAN_CreateFeature1(..., 18, ...)` and evaluates with the colour/depth/motion/output contract it shares with Super Resolution. |
+| `vk_dlss.cpp` / `.h` | `NrAvailable`, `NrDesc`, `CreateNr`, `EvaluateNr`, `ReleaseNr`, guarded by `api->abi >= 3`. |
+| `vk_temporal_upscaler.cpp` | `BB_DLSS_NR=1`: `RecordNr` runs after the upscaler (and RCAS) into a separate `nr_image`, and the blit to the UI image reads the NR result; any failure logs once and falls back to the plain upscaled frame. |
+| `tools/dlss5/install-layer.sh` | Pins and installs DLSS5VKLayer 0.3.1-2 (AGPL) into `out/dlss5-layer`, SHA256-checked. Not vendored, not redistributed. |
+| `tools/dlss5/model-status.sh` | Says whether a model exists, in native or Windows form, including installed games. |
+| `run.sh` | `BB_DLSS_NR=layer` starts the Wine helper and exports `VKLayer_DLSS5=1` / `XDG_DATA_DIRS` when the layer and `nvngx_dlssnr.dll` are present. |
+| `tools/dlss5_probe.cpp`, `tools/dlss_bridge_smoke.cpp` | Evidence tools; the smoke test also prints `DLSSNR.Available`. |
 
-The Uncharted fork was still on the Windows-only bridge while Bloodborne already loaded
-`libnvidia-ngx-dlss.so.<version>` on Linux. That is fixed here: `gpu/shadps4/.../vk_dlss.cpp`
-loads `libbbport_dlss.so` / `bbport_dlss.dll` from beside `bb-probe` or `<user>/dlss`, finds
-NVIDIA's library in the same places, and NGX initialises and creates features on Linux. Verified
-on the RTX 5070 Ti: the smoke test creates a 1280x720 -> 1920x1080 feature, and a 60-second game
-run (`BB_UPSCALER=dlss`) creates the 1920x1080 DLAA feature and never falls back to FSR.
+### What was verified
 
-DLSS Frame Generation remains Windows-only: the Linux SDK has no `nvngx_dlssg`.
+```text
+$ ./out/dlss-bridge-smoke
+  DLSS 5 Neural Rendering unavailable (0xbad00004; the NGX model is not installed)
+  NGX initialised, frame generation max count: 0
+  DLSS 1280x720 -> 1920x1080, quality 1, preset 0
+PASS: DLSS feature 1280x720 -> 1920x1080
 
-The NR model would sit next to these as `libnvidia-ngx-dlssnr.so.<version>`; the rest of this
-document is what changes once it exists.
+$ BB_UPSCALER=dlss BB_DLSS_NR=1 ./uncharted.sh u1     # 45 s, watchdog ends it
+DLSS: DLSS 5 Neural Rendering unavailable (0xbad00004; the NGX model is not installed)
+DLSS: ready
+DLSS 5 Neural Rendering: BB_DLSS_NR is set but NVIDIA's dlssnr model is not installed
+# the game renders normally and the upscaler keeps working
 
-The probe is guarded with `__has_include(<nvsdk_ngx.h>)`, so editors and CI without the SDK see a
-clean file and a one-line build instruction instead of a cascade of unknown types.
+$ VKLayer_DLSS5=1 BB_DLSS_NR=layer ./uncharted.sh u1  # layer installed, no DLL yet
+[dlssnr-layer] === VK_LAYER_NV_dlssnr loaded (VKLayer_DLSS5=1) ===
+[dlssnr-layer] [layer] vkCreateDevice -> ... on NVIDIA GeForce RTX 5070 Ti (inert=0 enabled=1)
+[dlssnr-layer] [layer] swapchain ... 1920x1080 hdr=0 passThrough=0
+[dlssnr-layer] [comp] building 1920x1080, model 1920x1080, display-referred
+```
 
-## Integration plan (when a model module exists)
+The last one is the important compatibility result: the layer attaches to this port's Vulkan
+device and composes its pass, and with no model it passes the frame through.
 
-This is the shape the port needs; it is deliberately not implemented as dead code.
+## What the native pass needs to become active
 
-1. **Module and search path.** `libbbport_dlss.so` (or a second `libbbport_dlssnr.so`) loads
-   `libnvidia-ngx-dlssnr.so.*` from `<exe dir>`, `<user>/dlss/` and `BB_DLSS_NR_PATH`, in that
-   order — the same convention the Bloodborne Linux DLSS bridge uses for `libnvidia-ngx-dlss.so.*`.
-   The port still ships no NVIDIA code.
-2. **Device creation.** NGX needs `VK_NVX_binary_import`, `VK_NVX_image_view_handle`,
-   `VK_KHR_buffer_device_address` and `VK_KHR_push_descriptor` at `vkCreateDevice`, plus
-   `VK_KHR_get_physical_device_properties2` on the instance. A Vulkan layer cannot add these after
-   the fact — this is why the port has to own the path, not a post-process layer.
-3. **Inputs available today.** HDR scene colour after the temporal upscaler, depth, and the
-   camera/object motion vectors (`camera_motion.comp`) are already produced for FSR/DLSS-FG. The
-   HUD-less picture and the UI composition also exist for frame generation, so the neural stage can
-   run on the HUD-less frame and keep the UI outside it.
-4. **What is missing for real 3D guidance.** Albedo, normals and lighting. The renderer detects
-   G-buffer draws (`gbuffer_draw`: MRT count >= 5 plus depth) and captures by shader hash, but the
-   channel semantics are not tagged. Dumping those MRTs (`BB_FRAME_DUMP_TRIGGER`, `tools/drive.py`)
-   is the next research step; only after that can the NR parameter block be filled the way the
-   model expects.
-5. **Call site.** After the temporal upscaler writes the scene colour and before the UI pass, the
-   same place frame generation takes its inputs. Feature lifetime follows the upscaler's
-   `CreateFeature`/`ReleaseFeature` pattern in `vk_dlss.cpp`; reset on resolution or provider change.
-6. **Settings.** `BB_DLSS_NR=1`, `BB_DLSS_NR_PATH=<dir>`, launcher entry disabled while
-   `DLSSNR.Available == 0`. Never enabled implicitly: without a model it is a no-op, and with a
-   model it is a large, art-direction-changing cost.
+1. `libnvidia-ngx-dlssnr.so.310.x` in `<user>/dlss/` (or beside `bb-probe`). The bridge searches
+   with NGX, so no port change is needed. `./out/dlss5_probe` then reports
+   `DLSSNR.Available = 1` and a successful `CreateFeature1(18)`.
+2. `BB_DLSS_NR=1` in the launch environment. The pass runs on the HUD-less upscaled frame; the UI
+   is composed afterwards, so the model never re-shades the interface.
+
+What is still approximate natively: the model gets colour, depth and the camera/object motion
+vectors, but no albedo/normals/lighting tags. The renderer detects G-buffer draws (`gbuffer_draw`)
+and captures by shader hash; tagging those MRTs is the next quality step once the model exists.
+The Windows layer route uses swapchain colour and synthetic optical-flow vectors, so it is the
+same approximation with the additional cost of reading the finished frame.
 
 ## Running the probe
 
@@ -183,13 +175,26 @@ the wiring below becomes testable.
 
 ## How to unblock
 
-- A Linux build of a DLSS 5 title (or an NVIDIA developer SDK) providing
-  `libnvidia-ngx-dlssnr.so.310.x`; drop it in `user/dlss/` and re-run the probe.
-- Or fix the NGX updater server-config download (`~/.config/nvidia-ngx-conf.json`, keys
-  `allow_ngx_updater`, `ngx_models_path`) and let the driver fetch the model officially.
-- Or, as a stopgap, the post-process route (`DLSS5VKLayer` + Wine helper with a user-supplied
-  `nvngx_dlssnr.dll`) — experimental, colour + synthetic motion vectors only, UI included in the
-  frame, and the DLL cannot be redistributed.
+The model ships with DLSS 5 games; there is no public standalone download:
+
+- **Where Winds Meet** (installed here, free): NVIDIA showed DLSS 5 running in it; the game's own
+  news says early access arrives **at the end of November 2026**. The runtime will be in
+  `Engine/Binaries/Win64r/Streamline/` as `nvngx_dlssnr.dll` (and Streamline's `sl.dlss_nr.dll`).
+- **NBA 2K27** ships it now.
+- A native Linux `libnvidia-ngx-dlssnr.so` would come with a native DLSS 5 Linux title; none exists
+  yet.
+
+Once a copy exists:
+
+```bash
+tools/dlss5/model-status.sh                     # where the model is (or what is missing)
+# native module:
+cp libnvidia-ngx-dlssnr.so.310.x user/dlss/ && BB_DLSS_NR=1 ./uncharted.sh u1
+# Windows DLL through the layer:
+tools/dlss5/install-layer.sh
+dlssnr-helper import-binaries /path/with/nvngx_dlssnr.dll
+BB_DLSS_NR=layer ./uncharted.sh u1
+```
 
 ## References
 

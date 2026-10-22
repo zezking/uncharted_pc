@@ -186,6 +186,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     std::printf("  NGX initialised, frame generation max count: %d\n", api->FrameGenMaxCount());
+    if (api->abi >= 3 && api->NrAvailable) {
+        std::printf("  DLSS 5 Neural Rendering: %s\n",
+                    api->NrAvailable() ? "available" : "model not installed");
+    }
 
     const BbDlssFeature feature{1280, 720, 1920, 1080, 1, 0, 0, 0};
     gpu.Begin();

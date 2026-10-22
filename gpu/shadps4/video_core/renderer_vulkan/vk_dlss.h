@@ -90,6 +90,29 @@ public:
     bool EvaluateFrameGen(vk::CommandBuffer command, const FrameGenFrame& frame);
     void ReleaseFrameGen();
 
+    // DLSS 5 Neural Rendering (NGX feature 18). NVIDIA's model library (libnvidia-ngx-dlssnr.so.*,
+    // nvngx_dlssnr.dll) is not part of the public SDK: without it every call here is a no-op.
+    // The pass keeps the resolution - it re-shades an already upscaled frame.
+
+    [[nodiscard]] bool NrAvailable() const;
+    struct NrDesc {
+        u32 width, height;
+        bool hdr;
+        bool depth_inverted;
+        bool operator==(const NrDesc&) const = default;
+    };
+    [[nodiscard]] bool HasNr(const NrDesc& desc) const;
+    /// Records the feature creation. The GPU must be done with the previous one.
+    bool CreateNr(vk::CommandBuffer command, const NrDesc& desc);
+    struct NrFrame {
+        Resource color, depth, motion, output; ///< output must differ from color
+        float jitter_x, jitter_y;
+        bool reset;
+        float frame_ms;
+    };
+    bool EvaluateNr(vk::CommandBuffer command, const NrFrame& frame);
+    void ReleaseNr();
+
 private:
     Dlss();
     struct Impl;

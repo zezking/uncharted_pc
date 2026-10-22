@@ -38,6 +38,26 @@ export BB_VELOCITY_PS="${BB_VELOCITY_PS:-f4b18264}"
 export BB_UPSCALE_BEFORE_CS="${BB_UPSCALE_BEFORE_CS:-aec539f0}"
 export BB_HUDLESS_PS="${BB_HUDLESS_PS:-484cdbf5}"
 export BB_LOADEXEC_FILE="$OUT_ROOT/loadexec.txt"
+# DLSS 5 Neural Rendering (BB_DLSS_NR):
+#   1     the port's own NGX feature 18 - needs libnvidia-ngx-dlssnr.so, which NVIDIA does not
+#         publish; without it the in-game pass logs the reason and does nothing.
+#   layer DLSS5VKLayer (tools/dlss5/install-layer.sh) applies the Windows nvngx_dlssnr.dll to
+#         the presented frame through a Wine helper. Import the DLL first:
+#         dlssnr-helper import-binaries <folder with nvngx_dlssnr.dll>
+if [ "${BB_DLSS_NR:-0}" = "layer" ]; then
+    layer="$PORT/out/dlss5-layer"
+    nr_dll="${XDG_DATA_HOME:-$HOME/.local/share}/dlssnr/binaries/nvngx_dlssnr.dll"
+    if [ -x "$layer/bin/dlssnr-helper" ] && [ -f "$nr_dll" ]; then
+        export PATH="$layer/bin:$PATH"
+        export XDG_DATA_DIRS="$layer/share:${XDG_DATA_DIRS:-/usr/share}"
+        export VKLayer_DLSS5=1
+        dlssnr-helper start >/dev/null 2>&1 || true
+        trap 'dlssnr-helper stop >/dev/null 2>&1 || true' EXIT
+        echo "DLSS 5: Neural Rendering layer enabled"
+    else
+        echo "DLSS 5: BB_DLSS_NR=layer needs out/dlss5-layer and nvngx_dlssnr.dll; continuing without it" >&2
+    fi
+fi
 # UI texture replacements (BB_TEXREPLACE): <16-hex-guest-addr>.urpl files are written
 # into guest memory when that texture is uploaded. Any mod can ship them in its own
 # <mod>/texreplace/ dir; an optional <mod>/texreplace/<exe> subdir holds keys that must

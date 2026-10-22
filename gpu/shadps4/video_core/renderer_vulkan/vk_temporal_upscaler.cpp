@@ -172,6 +172,14 @@ TemporalUpscaler::TemporalUpscaler(const Instance& instance_, Scheduler& schedul
         problem = !dlss ? "the DLSS bridge is not installed"
                         : dlss->Problem();
         BbSettings::ConfigureDlssSupport(dlss && dlss->Available(), problem.c_str());
+        const char* nr = std::getenv("BB_DLSS_NR");
+        nr_enabled = nr && std::strcmp(nr, "0") != 0;
+        if (nr_enabled) {
+            const bool ready = dlss && dlss->NrAvailable();
+            std::printf("DLSS 5 Neural Rendering: %s\n",
+                        ready ? "enabled"
+                              : "BB_DLSS_NR is set but NVIDIA's dlssnr model is not installed");
+        }
     }
     // Available unless BB_UPSCALER=none; on/off and the parameters are the menu's settings.
     const char* env = std::getenv("BB_UPSCALER");
@@ -489,6 +497,28 @@ bool TemporalUpscaler::EnsureResources(u32 w, u32 h, u32 ow, u32 oh, bool hdr) {
         .format = vk::Format::eR16G16B16A16Sfloat,
         .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
     }));
+    nr_view.reset();
+    nr_image = VideoCore::UniqueImage(device, allocator);
+    nr_image.Create(vk::ImageCreateInfo{
+        .imageType = vk::ImageType::e2D,
+        .format = vk::Format::eR16G16B16A16Sfloat,
+        .extent = {ow, oh, 1},
+        .mipLevels = 1,
+        .arrayLayers = 1,
+        .samples = vk::SampleCountFlagBits::e1,
+        .tiling = vk::ImageTiling::eOptimal,
+        .usage = vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eSampled |
+                 vk::ImageUsageFlagBits::eTransferSrc,
+        .initialLayout = vk::ImageLayout::eUndefined,
+    });
+    nr_view = Check(device.createImageViewUnique({
+        .image = vk::Image(nr_image),
+        .viewType = vk::ImageViewType::e2D,
+        .format = vk::Format::eR16G16B16A16Sfloat,
+        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    }));
+    nr_first = true;
+    nr_reset = true;
     motion_view = Check(device.createImageViewUnique({
         .image = vk::Image(motion_image),
         .viewType = vk::ImageViewType::e2D,
@@ -1330,6 +1360,7 @@ vk::ImageView TemporalUpscaler::CachedView(const VideoCore::Image& image, vk::Fo
     return oldest->view;
 }
 
+
 } // namespace Vulkan
 
 namespace Vulkan {
@@ -1705,7 +1736,29 @@ void TemporalUpscaler::RunScaled() {
             if (BbSettings::Get().upscaler != BbSettings::UpscalerTaa) {
                 ExtraSharpen(cmdbuf, vk::Image(output_image), false, ow, oh);
             }
-            barrier(vk::Image(output_image), vk::ImageAspectFlagBits::eColor,
+            vk::Image presented = vk::Image(output_image);
+            if (nr_enabled && !nr_failed) {
+                barrier(vk::Image(nr_image), vk::ImageAspectFlagBits::eColor,
+                        nr_first ? vk::ImageLayout::eUndefined : vk::ImageLayout::eGeneral, all,
+                        nr_first ? vk::AccessFlagBits2::eNone : rw, vk::ImageLayout::eGeneral,
+                        all, rw);
+                nr_first = false;
+                const bool nr_ok = RecordNr(
+                    cmdbuf,
+                    {vk::Image(output_image), *output_view, vk::Format::eR16G16B16A16Sfloat,
+                     vk::ImageAspectFlagBits::eColor, ow, oh},
+                    {depth_image, depth_view, depth_format, vk::ImageAspectFlagBits::eDepth,
+                     source_width, source_height},
+                    w, h, ow, oh, frame_ms);
+                if (nr_ok) {
+                    barrier(vk::Image(nr_image), vk::ImageAspectFlagBits::eColor,
+                            vk::ImageLayout::eGeneral, all, rw, vk::ImageLayout::eGeneral,
+                            vk::PipelineStageFlagBits2::eBlit,
+                            vk::AccessFlagBits2::eTransferRead);
+                    presented = vk::Image(nr_image);
+                }
+            }
+            barrier(presented, vk::ImageAspectFlagBits::eColor,
                     vk::ImageLayout::eGeneral, all, rw, vk::ImageLayout::eGeneral,
                     vk::PipelineStageFlagBits2::eBlit, vk::AccessFlagBits2::eTransferRead);
             barrier(vk::Image(ui_image), vk::ImageAspectFlagBits::eColor,
@@ -1719,7 +1772,7 @@ void TemporalUpscaler::RunScaled() {
                 .dstOffsets = std::array{vk::Offset3D{0, 0, 0},
                                          vk::Offset3D{s32(ow), s32(oh), 1}},
             };
-            cmdbuf.blitImage(vk::Image(output_image), vk::ImageLayout::eGeneral,
+            cmdbuf.blitImage(presented, vk::ImageLayout::eGeneral,
                              vk::Image(ui_image), vk::ImageLayout::eGeneral, region,
                              vk::Filter::eNearest);
             barrier(vk::Image(ui_image), vk::ImageAspectFlagBits::eColor,
@@ -1987,6 +2040,7 @@ bool TemporalUpscaler::DisplayOverride(VAddr address, Display& display) {
     return true;
 }
 
+
 } // namespace Vulkan
 
 namespace Vulkan {
@@ -2089,6 +2143,48 @@ bool TemporalUpscaler::RecordDlss(vk::CommandBuffer cmdbuf, const Dlss::Resource
         BbSettings::Get().upscaler = BbSettings::UpscalerFsr3;
         dlss_failed = true; // EnsureResources creates the FSR 3 context next frame
         reset = true;
+    }
+    return ok;
+}
+
+bool TemporalUpscaler::RecordNr(vk::CommandBuffer cmdbuf, const Dlss::Resource& color,
+                                const Dlss::Resource& depth, u32 w, u32 h, u32 ow, u32 oh,
+                                float frame_ms) {
+    Dlss* dlss = Dlss::Get();
+    if (!dlss || !dlss->NrAvailable()) {
+        return false;
+    }
+    // NR keeps the resolution; the frame is linear HDR only when the upscaler said so (the
+    // collection tone maps before this point, which is why RecordDlss passes false).
+    const Dlss::NrDesc desc{ow, oh, false, false};
+    if (!dlss->HasNr(desc)) {
+        scheduler.WaitSubmitted();
+        dlss->ReleaseNr();
+        if (!dlss->CreateNr(cmdbuf, desc)) {
+            std::printf("Upscaler: DLSS 5 Neural Rendering failed to initialise; continuing "
+                        "without it\n");
+            nr_failed = true;
+            return false;
+        }
+        nr_reset = true;
+    }
+    const float sign = BbToggle::Disabled(1u << 26) ? -1.0f : 1.0f;
+    const bool ok = dlss->EvaluateNr(
+        cmdbuf, {.color = color,
+                 .depth = depth,
+                 .motion = {vk::Image(motion_image), *motion_view, vk::Format::eR16G16Sfloat,
+                            vk::ImageAspectFlagBits::eColor, w, h},
+                 .output = {vk::Image(nr_image), *nr_view, vk::Format::eR16G16B16A16Sfloat,
+                            vk::ImageAspectFlagBits::eColor, ow, oh},
+                 .jitter_x = sign * jitter[0],
+                 .jitter_y = sign * jitter[1],
+                 .reset = reset || nr_reset,
+                 .frame_ms = frame_ms});
+    nr_reset = false;
+    if (!ok) {
+        std::printf("Upscaler: DLSS 5 Neural Rendering failed; continuing without it\n");
+        nr_failed = true;
+        dlss->ReleaseNr();
     }
     return ok;
 }

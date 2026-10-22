@@ -172,6 +172,7 @@ struct Dlss::Impl {
     std::vector<std::string> instance_extensions, device_extensions;
     std::optional<FeatureDesc> feature;
     std::optional<FrameGenDesc> frame_gen;
+    std::optional<NrDesc> nr;
     int frame_gen_max{};
     std::string problem;
     bool eligible{true}, instance_ready{}, device_ready{}, initialized{}, available{};
@@ -402,10 +403,55 @@ void Dlss::ReleaseFrameGen() {
     }
 }
 
+bool Dlss::NrAvailable() const {
+    return impl->available && impl->api && impl->api->abi >= 3 && impl->api->NrAvailable() != 0;
+}
+
+bool Dlss::HasNr(const NrDesc& desc) const {
+    return impl->nr && *impl->nr == desc;
+}
+
+bool Dlss::CreateNr(vk::CommandBuffer command, const NrDesc& desc) {
+    if (!NrAvailable()) {
+        return false;
+    }
+    impl->nr.reset();
+    const BbDlssNrFeature feature{desc.width, desc.height, desc.hdr ? 1 : 0,
+                                  desc.depth_inverted ? 1 : 0};
+    if (!impl->api->NrCreate(command, &feature)) {
+        return false;
+    }
+    impl->nr = desc;
+    return true;
+}
+
+bool Dlss::EvaluateNr(vk::CommandBuffer command, const NrFrame& frame) {
+    if (!impl->nr) {
+        return false;
+    }
+    const auto image = [](const Resource& r) {
+        const vk::ImageSubresourceRange range{r.aspect, 0, 1, 0, 1};
+        return BbDlssImage{r.image, r.view, static_cast<VkImageSubresourceRange>(range),
+                           static_cast<VkFormat>(r.format), r.width, r.height};
+    };
+    const BbDlssNrEvaluate parameters{image(frame.color), image(frame.depth),  image(frame.motion),
+                                      image(frame.output), frame.jitter_x,  frame.jitter_y,
+                                      frame.reset ? 1 : 0, frame.frame_ms};
+    return impl->api->NrEvaluate(command, &parameters) != 0;
+}
+
+void Dlss::ReleaseNr() {
+    impl->nr.reset();
+    if (impl->api && impl->api->abi >= 3) {
+        impl->api->NrRelease();
+    }
+}
+
 void Dlss::Shutdown() {
     impl->available = false;
     impl->feature.reset();
     impl->frame_gen.reset();
+    impl->nr.reset();
     if (impl->api && impl->initialized) {
         impl->api->Shutdown();
         impl->initialized = false;
@@ -453,6 +499,19 @@ bool Dlss::EvaluateFrameGen(vk::CommandBuffer, const FrameGenFrame&) {
     return false;
 }
 void Dlss::ReleaseFrameGen() {}
+bool Dlss::NrAvailable() const {
+    return false;
+}
+bool Dlss::HasNr(const NrDesc&) const {
+    return false;
+}
+bool Dlss::CreateNr(vk::CommandBuffer, const NrDesc&) {
+    return false;
+}
+bool Dlss::EvaluateNr(vk::CommandBuffer, const NrFrame&) {
+    return false;
+}
+void Dlss::ReleaseNr() {}
 
 #endif
 

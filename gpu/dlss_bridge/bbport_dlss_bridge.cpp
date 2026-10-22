@@ -16,18 +16,29 @@
 
 #include "bbport_dlss_bridge.h" // Vulkan first: the NGX headers expect its types
 
+#if defined(_WIN32)
+#define BBPORT_DLSS_EXPORT __declspec(dllexport)
+#else
+#define BBPORT_DLSS_EXPORT __attribute__((visibility("default")))
+#endif
+
+// The SDK headers live outside the checkout (CMake passes -I$DLSS_SDK_ROOT/include). Without
+// that path - an editor or clangd that does not know the build flags - the file degrades to a
+// stub instead of a cascade of unknown types; a real build always takes the branch below.
+#if !__has_include(<nvsdk_ngx_helpers.h>)
+
+extern "C" BBPORT_DLSS_EXPORT const BbDlssApi* BbDlssGetApi() {
+    return nullptr;
+}
+
+#else
+
 #include <nvsdk_ngx_helpers.h>
 #include <nvsdk_ngx_vk.h>
 #include <nvsdk_ngx_helpers_vk.h>
 #include <nvsdk_ngx_helpers_dlssg_vk.h>
 
 namespace {
-
-#if defined(_WIN32)
-#define BBPORT_DLSS_EXPORT __declspec(dllexport)
-#else
-#define BBPORT_DLSS_EXPORT __attribute__((visibility("default")))
-#endif
 
 constexpr char ProjectId[] = "42359704-c9f3-4806-9fb5-d469000fdb8a";
 #ifdef _WIN32
@@ -54,6 +65,12 @@ struct State {
     BbDlssgFeature fg_desc{};
     bool fg_device_supported{};
     int32_t fg_max_count{};
+    // Neural Rendering (DLSS 5, feature 18): its own parameter map, like Frame Generation.
+    NVSDK_NGX_FeatureDiscoveryInfo discovery_nr{};
+    NVSDK_NGX_Parameter* nr_parameters{};
+    NVSDK_NGX_Handle* nr_feature{};
+    BbDlssNrFeature nr_desc{};
+    bool nr_supported{};
     // Extensions of both features, without duplicates.
     std::vector<VkExtensionProperties> instance_extensions, device_extensions;
     VkDevice device{};
@@ -98,6 +115,8 @@ int32_t Configure(const wchar_t* dll_directory, const wchar_t* data_directory, B
     state.discovery.FeatureInfo = &state.common;
     state.discovery_fg = state.discovery;
     state.discovery_fg.FeatureID = NVSDK_NGX_Feature_FrameGeneration;
+    state.discovery_nr = state.discovery;
+    state.discovery_nr.FeatureID = static_cast<NVSDK_NGX_Feature>(18);
     state.configured = true;
     return 1;
 }
@@ -129,6 +148,10 @@ int32_t InstanceExtensions(uint32_t* count, const VkExtensionProperties** extens
     // Frame Generation's own needs; without them only DLSS is offered.
     if (NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements(
             &state.discovery_fg, &required_count, &required)))
+        Merge(state.instance_extensions, required, required_count);
+    // Neural Rendering, when this driver's NGX core knows it at all.
+    if (NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements(
+            &state.discovery_nr, &required_count, &required)))
         Merge(state.instance_extensions, required, required_count);
     *count = uint32_t(state.instance_extensions.size());
     *extensions = state.instance_extensions.data();
@@ -170,6 +193,15 @@ int32_t DeviceExtensions(VkInstance instance, VkPhysicalDevice physical, uint32_
     } else {
         Log(0, "Frame Generation is not supported on this GPU or driver (code 0x%x)",
             static_cast<unsigned>(fg_support.FeatureSupported));
+    }
+    NVSDK_NGX_FeatureRequirement nr_support{};
+    if (NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureRequirements(instance, physical,
+                                                                  &state.discovery_nr,
+                                                                  &nr_support)) &&
+        nr_support.FeatureSupported == NVSDK_NGX_FeatureSupportResult_Supported &&
+        NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureDeviceExtensionRequirements(
+            instance, physical, &state.discovery_nr, &required_count, &required))) {
+        Merge(state.device_extensions, required, required_count);
     }
     *count = uint32_t(state.device_extensions.size());
     *extensions = state.device_extensions.data();
@@ -214,6 +246,17 @@ int32_t Initialize(VkInstance instance, VkPhysicalDevice physical, VkDevice devi
     if (NVSDK_NGX_FAILED(NVSDK_NGX_Parameter_GetUI(
             state.capabilities, NVSDK_NGX_DLSSG_Parameter_MultiFrameCountMax, &fg_max)))
         fg_max = 1;
+    int nr_available{};
+    NVSDK_NGX_Parameter_GetI(state.capabilities, "DLSSNR.Available", &nr_available);
+    state.nr_supported = nr_available != 0;
+    if (state.nr_supported) {
+        Log(0, "DLSS 5 Neural Rendering available");
+    } else {
+        int nr_result{};
+        NVSDK_NGX_Parameter_GetI(state.capabilities, "DLSSNR.FeatureInitResult", &nr_result);
+        Log(0, "DLSS 5 Neural Rendering unavailable (0x%08x; the NGX model is not installed)",
+            static_cast<unsigned>(nr_result));
+    }
     if (state.fg_device_supported && fg_available) {
         state.fg_max_count = static_cast<int32_t>(std::clamp(fg_max, 1u, 3u));
         Log(0, "Frame Generation available (up to %dx)", state.fg_max_count + 1);
@@ -434,7 +477,87 @@ int32_t FrameGenEvaluate(VkCommandBuffer command, const BbDlssgEvaluate* evaluat
                : 0;
 }
 
+// DLSS 5 Neural Rendering. NGX feature 18 is not in the public headers, so the id is literal;
+// the parameter names come from the driver's NGX core (DLSSNR.Available) and the standard
+// colour/depth/motion/output contract the model shares with Super Resolution.
+int32_t NrAvailable() {
+    return state.initialized && state.nr_supported ? 1 : 0;
+}
+
+void NrRelease() {
+    if (state.nr_feature) {
+        NVSDK_NGX_VULKAN_ReleaseFeature(state.nr_feature);
+        state.nr_feature = nullptr;
+    }
+    if (state.nr_parameters) {
+        NVSDK_NGX_VULKAN_DestroyParameters(state.nr_parameters);
+        state.nr_parameters = nullptr;
+    }
+}
+
+int32_t NrCreate(VkCommandBuffer command, const BbDlssNrFeature* desc) {
+    if (!state.initialized || !state.nr_supported || !desc)
+        return 0;
+    NrRelease();
+    if (!Check("Neural Rendering parameter allocation",
+               NVSDK_NGX_VULKAN_AllocateParameters(&state.nr_parameters)))
+        return 0;
+    NVSDK_NGX_Parameter_SetUI(state.nr_parameters, NVSDK_NGX_Parameter_CreationNodeMask, 1);
+    NVSDK_NGX_Parameter_SetUI(state.nr_parameters, NVSDK_NGX_Parameter_VisibilityNodeMask, 1);
+    NVSDK_NGX_Parameter_SetUI(state.nr_parameters, NVSDK_NGX_Parameter_Width, desc->width);
+    NVSDK_NGX_Parameter_SetUI(state.nr_parameters, NVSDK_NGX_Parameter_Height, desc->height);
+    NVSDK_NGX_Parameter_SetUI(state.nr_parameters, NVSDK_NGX_Parameter_OutWidth, desc->width);
+    NVSDK_NGX_Parameter_SetUI(state.nr_parameters, NVSDK_NGX_Parameter_OutHeight, desc->height);
+    NVSDK_NGX_Parameter_SetI(state.nr_parameters, NVSDK_NGX_Parameter_PerfQualityValue, 0);
+    NVSDK_NGX_Parameter_SetI(
+        state.nr_parameters, NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags,
+        NVSDK_NGX_DLSS_Feature_Flags_MVLowRes |
+            (desc->depth_inverted ? NVSDK_NGX_DLSS_Feature_Flags_DepthInverted : 0) |
+            (desc->hdr ? NVSDK_NGX_DLSS_Feature_Flags_IsHDR : 0));
+    const auto result = NVSDK_NGX_VULKAN_CreateFeature1(
+        state.device, command, static_cast<NVSDK_NGX_Feature>(18), state.nr_parameters,
+        &state.nr_feature);
+    if (!Check("Neural Rendering feature creation", result) || !state.nr_feature) {
+        state.nr_feature = nullptr;
+        return 0;
+    }
+    state.nr_desc = *desc;
+    Log(0, "DLSS 5 Neural Rendering %ux%u%s", desc->width, desc->height,
+        desc->hdr ? ", HDR input" : "");
+    return 1;
+}
+
+int32_t NrEvaluate(VkCommandBuffer command, const BbDlssNrEvaluate* evaluate) {
+    if (!state.nr_feature || !state.nr_parameters || !evaluate)
+        return 0;
+    auto color = Wrap(evaluate->color, false);
+    auto depth = Wrap(evaluate->depth, false);
+    auto motion = Wrap(evaluate->motion, false);
+    auto output = Wrap(evaluate->output, true);
+    NVSDK_NGX_Parameter_SetVoidPointer(state.nr_parameters, NVSDK_NGX_Parameter_Color, &color);
+    NVSDK_NGX_Parameter_SetVoidPointer(state.nr_parameters, NVSDK_NGX_Parameter_Output, &output);
+    NVSDK_NGX_Parameter_SetVoidPointer(state.nr_parameters, NVSDK_NGX_Parameter_Depth, &depth);
+    NVSDK_NGX_Parameter_SetVoidPointer(state.nr_parameters, NVSDK_NGX_Parameter_MotionVectors,
+                                       &motion);
+    NVSDK_NGX_Parameter_SetF(state.nr_parameters, NVSDK_NGX_Parameter_Jitter_Offset_X,
+                             evaluate->jitter_x);
+    NVSDK_NGX_Parameter_SetF(state.nr_parameters, NVSDK_NGX_Parameter_Jitter_Offset_Y,
+                             evaluate->jitter_y);
+    NVSDK_NGX_Parameter_SetF(state.nr_parameters, NVSDK_NGX_Parameter_MV_Scale_X, 1.0f);
+    NVSDK_NGX_Parameter_SetF(state.nr_parameters, NVSDK_NGX_Parameter_MV_Scale_Y, 1.0f);
+    NVSDK_NGX_Parameter_SetF(state.nr_parameters, NVSDK_NGX_Parameter_Sharpness, 0.0f);
+    NVSDK_NGX_Parameter_SetF(state.nr_parameters, NVSDK_NGX_Parameter_FrameTimeDeltaInMsec,
+                             evaluate->frame_ms);
+    NVSDK_NGX_Parameter_SetI(state.nr_parameters, NVSDK_NGX_Parameter_Reset, evaluate->reset);
+    return Check("Neural Rendering evaluation",
+                 NVSDK_NGX_VULKAN_EvaluateFeature_C(command, state.nr_feature, state.nr_parameters,
+                                                    nullptr))
+               ? 1
+               : 0;
+}
+
 void Shutdown() {
+    NrRelease();
     FrameGenRelease();
     ReleaseFeature();
     if (state.capabilities) {
@@ -451,10 +574,13 @@ void Shutdown() {
 const BbDlssApi api{BBPORT_DLSS_BRIDGE_ABI, Configure,        InstanceExtensions, DeviceExtensions,
                     Initialize,             CreateFeature,    Evaluate,           ReleaseFeature,
                     Shutdown,               FrameGenMaxCount, FrameGenCreate,     FrameGenEvaluate,
-                    FrameGenRelease};
+                    FrameGenRelease,        NrAvailable,      NrCreate,           NrEvaluate,
+                    NrRelease};
 
 } // namespace
 
 extern "C" BBPORT_DLSS_EXPORT const BbDlssApi* BbDlssGetApi() {
     return &api;
 }
+
+#endif // __has_include(<nvsdk_ngx_helpers.h>)

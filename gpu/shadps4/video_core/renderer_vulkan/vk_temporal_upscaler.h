@@ -183,6 +183,10 @@ private:
     bool RecordDlss(vk::CommandBuffer cmdbuf, const Dlss::Resource& color,
                     const Dlss::Resource& depth, u32 w, u32 h, u32 ow, u32 oh, float frame_ms,
                     bool hdr);
+    /// bbport: DLSS 5 Neural Rendering over the upscaled frame (BB_DLSS_NR=1). False when the
+    /// model is not installed or the pass failed; the caller then presents output_image.
+    bool RecordNr(vk::CommandBuffer cmdbuf, const Dlss::Resource& color,
+                  const Dlss::Resource& depth, u32 w, u32 h, u32 ow, u32 oh, float frame_ms);
     /// Records FSR 4 into output_image; on a permanent failure FSR 3 takes over.
     bool RecordFsr4(vk::CommandBuffer cmdbuf, Fsr4Upscaler::Image color, Fsr4Upscaler::Image depth,
                     u32 w, u32 h, u32 ow, u32 oh, float frame_ms);
@@ -271,6 +275,12 @@ private:
     VideoCore::UniqueImage output_image;
     vk::UniqueImageView motion_view;
     vk::UniqueImageView output_view;
+    VideoCore::UniqueImage nr_image;       ///< DLSS 5 Neural Rendering output (same size)
+    vk::UniqueImageView nr_view;
+    bool nr_enabled = false;               ///< BB_DLSS_NR=1
+    bool nr_failed = false;                ///< the feature or an evaluation failed; stop trying
+    bool nr_reset = false;                 ///< the NR feature was just created
+    bool nr_first = true;                  ///< nr_image still Undefined
     VideoCore::UniqueImage opaque_image;   ///< scene color before the blended draws
     VideoCore::UniqueImage reactive_image; ///< R8 reactive mask
     vk::UniqueImageView opaque_view;
