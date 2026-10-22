@@ -76,7 +76,8 @@ for patch in gpu/patches/fsr-vulkan/*.patch; do
     fi
 done
 cmake -S gpu -B out/gpu -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBB_PGO="$pgo" \
-    -DBB_LTO="${BB_LTO:-ON}" -DBB_PGO_DIR="$PWD/pgo" -DVulkan_INCLUDE_DIR="$vulkan_headers" >/dev/null
+    -DBB_LTO="${BB_LTO:-ON}" -DBB_PGO_DIR="$PWD/pgo" -DVulkan_INCLUDE_DIR="$vulkan_headers" \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
 echo "GPU library: PGO $pgo, LTO ${BB_LTO:-ON}"
 # A failed GPU build must stop here: an older libbbgpu.so would otherwise be used silently.
 if ! ninja ${BB_JOBS:+-j"$BB_JOBS"} -C out/gpu bbgpu > out/gpu-build.log 2>&1; then
@@ -95,6 +96,20 @@ if [[ ! -f out/libatrac9.a || -n $(find third_party/LibAtrac9/C/src -newer out/l
 fi
 "$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -pthread -no-pie "${includes[@]}" -I. -Isrc src/probe.c "${runtime[@]}" src/vulkan_smoke.c out/libatrac9.a -lm "${gpu[@]}" "${libraries[@]}" -o out/bb-probe
 echo "Built $PWD/out/bb-probe"
+# Optional DLSS (NVIDIA RTX): the bridge is the only code that uses NVIDIA's SDK and stays
+# outside libbbgpu.so. The port loads out/libbbport_dlss.so with NVIDIA's
+# libnvidia-ngx-dlss.so.<version> next to bb-probe at run time (BB_DLSS=0 turns it off).
+if [[ -n ${DLSS_SDK_ROOT:-} ]]; then
+    cmake -S gpu/dlss_bridge -B out/dlss-bridge -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DDLSS_SDK_ROOT="$DLSS_SDK_ROOT" -DVULKAN_INCLUDE="$vulkan_headers" >/dev/null
+    ninja -C out/dlss-bridge >/dev/null
+    cp out/dlss-bridge/libbbport_dlss.so out/
+    cp "$DLSS_SDK_ROOT"/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.* out/
+    cp "$DLSS_SDK_ROOT/LICENSE.txt" out/NVIDIA-DLSS-LICENSE.txt
+    "$CXX" -std=c++20 -O2 -I. "${includes[@]}" tools/dlss_bridge_smoke.cpp "${libraries[@]}" -ldl \
+        -o out/dlss-bridge-smoke
+    echo "DLSS bridge: out/libbbport_dlss.so (smoke test: out/dlss-bridge-smoke)"
+fi
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror "${includes[@]}" tools/gpu_capabilities.c "${libraries[@]}" -o out/bb-gpu-capabilities
 # Experimental DLSS 5 Neural Rendering probe (docs/DLSS5_NR.md). Not part of the game build:

@@ -105,8 +105,23 @@ dlssnr_vk_init / dlssnr_vk_create  (OptiScaler's Windows forwarder)  ->  nvngx_d
 | Path | What it does |
 |---|---|
 | `tools/dlss5_probe.cpp` | Standalone probe: NGX init, feature 18 capability query, device extension requirements, control `CreateFeature1(1)`, `CreateFeature1(18)`. Run it and read the verdict. |
-| `build.sh` | Builds `out/dlss5_probe` when `DLSS_SDK_ROOT` points at a DLSS SDK checkout. Nothing else in the game build changes. |
+| `tools/dlss_bridge_smoke.cpp` | Exercises the port's own bridge path (load `libbbport_dlss.so`, configure, create the device, initialise NGX, create a DLSS feature). |
+| `build.sh` | Builds `out/dlss5_probe`, the bridge and the smoke test when `DLSS_SDK_ROOT` points at a DLSS SDK checkout. |
 | `docs/DLSS5_NR.md` | This file: evidence, blockers, integration plan. |
+
+## Prerequisite that landed with this branch: DLSS SR on Linux
+
+The Uncharted fork was still on the Windows-only bridge while Bloodborne already loaded
+`libnvidia-ngx-dlss.so.<version>` on Linux. That is fixed here: `gpu/shadps4/.../vk_dlss.cpp`
+loads `libbbport_dlss.so` / `bbport_dlss.dll` from beside `bb-probe` or `<user>/dlss`, finds
+NVIDIA's library in the same places, and NGX initialises and creates features on Linux. Verified
+on the RTX 5070 Ti: the smoke test creates a 1280x720 -> 1920x1080 feature, and a 60-second game
+run (`BB_UPSCALER=dlss`) creates the 1920x1080 DLAA feature and never falls back to FSR.
+
+DLSS Frame Generation remains Windows-only: the Linux SDK has no `nvngx_dlssg`.
+
+The NR model would sit next to these as `libnvidia-ngx-dlssnr.so.<version>`; the rest of this
+document is what changes once it exists.
 
 The probe is guarded with `__has_include(<nvsdk_ngx.h>)`, so editors and CI without the SDK see a
 clean file and a one-line build instruction instead of a cascade of unknown types.

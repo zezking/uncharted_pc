@@ -17,8 +17,11 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include "../../../dlss_bridge/bbport_dlss_bridge.h"
+#elif defined(__linux__)
+#include <dlfcn.h>
 #endif
+
+#include "../../../dlss_bridge/bbport_dlss_bridge.h"
 
 namespace Vulkan {
 
@@ -27,17 +30,111 @@ int Dlss::QualityForScale(float scale) {
     return scale >= 2.9f ? 4 : scale >= 1.95f ? 3 : scale >= 1.65f ? 2 : scale > 1.01f ? 1 : 0;
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__linux__)
 
 namespace {
+#ifdef _WIN32
 constexpr wchar_t BridgeName[] = L"bbport_dlss.dll";
 constexpr wchar_t NgxName[] = L"nvngx_dlss.dll";
+using Module = HMODULE;
 
 std::filesystem::path ExecutableDirectory() {
     std::wstring path(MAX_PATH, L'\0');
     const DWORD length = GetModuleFileNameW(nullptr, path.data(), DWORD(path.size()));
     path.resize(length);
     return std::filesystem::path{path}.parent_path();
+}
+
+bool HasNgx(const std::filesystem::path& directory) {
+    return std::filesystem::is_regular_file(directory / NgxName);
+}
+
+Module LoadModule(const std::filesystem::path& path) {
+    return LoadLibraryW(path.c_str());
+}
+
+void* FindSymbol(Module module, const char* name) {
+    return reinterpret_cast<void*>(GetProcAddress(module, name));
+}
+#else
+// bbport (Linux): libbbport_dlss.so (gpu/dlss_bridge) and NVIDIA's libnvidia-ngx-dlss.so.<version>
+// next to bb-probe; NGX finds the latter through the bridge's path list.
+constexpr char BridgeName[] = "libbbport_dlss.so";
+using Module = void*;
+
+std::filesystem::path ExecutableDirectory() {
+    std::error_code error;
+    return std::filesystem::read_symlink("/proc/self/exe", error).parent_path();
+}
+
+bool HasNgx(const std::filesystem::path& directory) {
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(directory, error)) {
+        const std::string name = entry.path().filename().string();
+        if (name.rfind("libnvidia-ngx-dlss.so.", 0) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+Module LoadModule(const std::filesystem::path& path) {
+    Module module = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!module) {
+        std::printf("DLSS: %s\n", dlerror());
+    }
+    return module;
+}
+
+void* FindSymbol(Module module, const char* name) {
+    return dlsym(module, name);
+}
+#endif
+
+/// Where the bridge is: beside bb-probe (the package, a build with DLSS_SDK_ROOT), else the
+/// player's DLSS folder; empty: nowhere.
+std::filesystem::path BridgeDirectory() {
+    const auto exe = ExecutableDirectory();
+    std::error_code error;
+    if (std::filesystem::is_regular_file(exe / BridgeName, error)) {
+        return exe;
+    }
+    const std::filesystem::path user = std::getenv("BB_GPU_USER_DIR")
+                                           ? std::filesystem::path{std::getenv("BB_GPU_USER_DIR")}
+                                           : std::filesystem::path{};
+    if (!user.empty()) {
+        const auto dir = user / "dlss";
+        if (std::filesystem::is_regular_file(dir / BridgeName, error)) {
+            return dir;
+        }
+    }
+    return {};
+}
+
+/// Where NVIDIA's DLSS library is: the player's own first, then beside bb-probe; empty: nowhere.
+std::filesystem::path NgxDirectory() {
+    std::error_code error;
+    std::vector<std::filesystem::path> candidates;
+    if (const char* user = std::getenv("BB_GPU_USER_DIR"); user && user[0]) {
+        candidates.push_back(std::filesystem::path{user} / "dlss");
+    }
+    candidates.push_back(ExecutableDirectory());
+    for (const auto& directory : candidates) {
+        if (HasNgx(directory)) {
+            return directory;
+        }
+    }
+    return {};
+}
+
+/// NGX's logs and model updates: beside the saves and shader caches.
+std::filesystem::path UserDlssDirectory() {
+    if (const char* user = std::getenv("BB_GPU_USER_DIR"); user && user[0]) {
+        std::error_code error;
+        const auto absolute = std::filesystem::absolute(std::filesystem::path{user} / "dlss", error);
+        return error ? std::filesystem::path{user} / "dlss" : absolute;
+    }
+    return ExecutableDirectory() / "dlss";
 }
 
 void BridgeLog(int warning, const char* message) {
@@ -70,7 +167,7 @@ bool CollectExtensions(const VkExtensionProperties* required, u32 count,
 } // namespace
 
 struct Dlss::Impl {
-    HMODULE module{};
+    Module module{};
     const BbDlssApi* api{};
     std::vector<std::string> instance_extensions, device_extensions;
     std::optional<FeatureDesc> feature;
@@ -92,9 +189,7 @@ Dlss* Dlss::Get() {
         if (setting && setting[0] == '0') {
             return nullptr;
         }
-        const auto directory = ExecutableDirectory();
-        if (!std::filesystem::is_regular_file(directory / BridgeName) ||
-            !std::filesystem::is_regular_file(directory / NgxName)) {
+        if (BridgeDirectory().empty()) {
             return nullptr;
         }
         auto* created = new Dlss;
@@ -110,25 +205,32 @@ Dlss* Dlss::Get() {
 }
 
 Dlss::Dlss() : impl{std::make_unique<Impl>()} {
-    const auto directory = ExecutableDirectory();
-    impl->module = LoadLibraryW((directory / BridgeName).c_str());
+    const auto directory = BridgeDirectory();
+    impl->module = LoadModule(directory / BridgeName);
     const auto get_api =
-        impl->module ? reinterpret_cast<BbDlssGetApiFn>(GetProcAddress(impl->module, "BbDlssGetApi"))
+        impl->module ? reinterpret_cast<BbDlssGetApiFn>(FindSymbol(impl->module, "BbDlssGetApi"))
                      : nullptr;
     impl->api = get_api ? get_api() : nullptr;
     // ABI 1 bridges (DLSS only) still work; Frame Generation needs ABI 2.
     if (!impl->api || impl->api->abi < 1 || impl->api->abi > BBPORT_DLSS_BRIDGE_ABI) {
-        impl->Disable("bbport_dlss.dll is missing or from another version");
+        impl->Disable("the DLSS bridge is missing or from another version");
         return;
     }
-    // NGX writes its logs and model updates here: beside the saves and shader caches.
-    std::filesystem::path data = directory / "dlss";
-    if (const char* user = std::getenv("BB_GPU_USER_DIR"); user && user[0]) {
-        data = std::filesystem::path{user} / "dlss";
+    const auto ngx = NgxDirectory();
+    if (ngx.empty()) {
+#ifdef _WIN32
+        impl->Disable("nvngx_dlss.dll is missing: put it next to bb-probe.exe");
+#else
+        impl->Disable("NVIDIA's libnvidia-ngx-dlss.so.<version> is missing: put it next to bb-probe "
+                      "or in <user>/dlss");
+#endif
+        return;
     }
+    const auto data = UserDlssDirectory();
     std::error_code error;
     std::filesystem::create_directories(data, error);
-    if (!impl->api->Configure(directory.c_str(), data.c_str(), BridgeLog)) {
+    std::printf("DLSS: NVIDIA's library from %s\n", ngx.string().c_str());
+    if (!impl->api->Configure(ngx.wstring().c_str(), data.wstring().c_str(), BridgeLog)) {
         impl->Disable("bridge configuration failed");
     }
 }
@@ -191,7 +293,7 @@ void Dlss::Initialize(vk::Instance instance, vk::PhysicalDevice physical, vk::De
     if (impl->api->abi >= 2) {
         impl->frame_gen_max = std::max(0, impl->api->FrameGenMaxCount());
     } else {
-        std::printf("DLSS: bbport_dlss.dll predates Frame Generation (rebuild it with "
+        std::printf("DLSS: the bridge predates Frame Generation (rebuild it with "
                     "packaging/windows/build_dlss.sh)\n");
     }
 }

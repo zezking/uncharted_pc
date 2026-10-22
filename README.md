@@ -34,11 +34,12 @@ software fallback for smoke tests.
 
 - **All three games** from one launcher: Drake's Fortune, Among Thieves, Drake's Deception.
 - **60 Hz or 120 Hz** vblank like/above PS4; higher rates are experimental.
-- **Upscaling**: FSR 4, FSR 4.1.1, FSR 3, TAA, or off — with Native AA / Quality / Balanced /
-  Performance / Ultra Performance presets, output resolution and sharpening.
+- **Upscaling**: FSR 4, FSR 4.1.1, FSR 3, DLSS, TAA, or off — with Native AA / Quality /
+  Balanced / Performance / Ultra Performance presets, output resolution and sharpening. DLSS is
+  loaded at run time from NVIDIA's SDK (see *DLSS* below) and needs a GeForce RTX.
 - **Frame interpolation**: FSR 3.1 (any GPU, 2×) — "Frame generation" in the launcher, or
-  `BB_FRAME_GEN=fsr3`. It needs the upscaler on; DLSS upscaling and DLSS frame generation are
-  Windows-only.
+  `BB_FRAME_GEN=fsr3`. It needs the upscaler on; DLSS Frame Generation stays Windows-only
+  (NVIDIA ships no Linux `nvngx_dlssg`).
 - **Model detail, RCAS sharpening, object motion vectors** and an FPS cap, all live-applied
   through `bbport.ini` (no restart).
 - **Keyboard, mouse and controller** together, remappable; mouse look in all three games.
@@ -113,6 +114,7 @@ Saves and the shader cache go to `./user` in the checkout.
 | `BB_VBLANK_HZ` | `60` | `60` or `120` |
 | `BB_FULLSCREEN` | off | `1` for fullscreen |
 | `BB_FRAME_GEN` | `off` | `fsr3` (any GPU, 2×) or `dlss` (RTX 40/50, Windows only) |
+| `BB_DLSS` | `1` | `0` disables DLSS even when the bridge and NVIDIA's library are present |
 | `BB_MODS_ENABLED` | `1` | `0` disables file mods and texture replacements |
 | `BB_TIMEOUT` | `0` | watchdog timeout in seconds (0 = infinite) |
 | `BB_CONTENT_SKU` | `full` | `full` or `trial` |
@@ -143,7 +145,8 @@ Conventions and details: [`docs/MODS.md`](docs/MODS.md).
 ## Known limitations
 
 - Frame rates above 120 are experimental.
-- DLSS (upscaling and frame generation) is not available in this Linux build; FSR is.
+- DLSS upscaling needs a build made with `DLSS_SDK_ROOT` (the bridge and NVIDIA's library are not
+  in the default checkout) and a GeForce RTX. DLSS Frame Generation is Windows-only.
 - Some effects sharpness/coverage depends on the dump version (1.00 vs 1.02); the pattern-matched
   hooks cover both, watch for the `Callbacks:` lines in the log.
 
@@ -169,8 +172,8 @@ Thanks to Mindro for the shadPS4 Uncharted build that showed which problems to l
 
 Also used: [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) and the AMD FidelityFX SDK (FSR),
 FSR 4 assets from [FireBurn/Q2RTX](https://github.com/FireBurn/Q2RTX), the
-[NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) (`nvngx_dlss.dll`, Windows builds only, under
-NVIDIA's license), [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9),
+[NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) (`libnvidia-ngx-dlss.so.*` /
+`nvngx_dlss.dll`, under NVIDIA's license), [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9),
 [SDL3](https://github.com/libsdl-org/SDL), [FFmpeg](https://ffmpeg.org),
 [Dear ImGui](https://github.com/ocornut/imgui), [sirit](https://github.com/shadps4-emu/sirit),
 [magic_enum](https://github.com/Neargye/magic_enum), [xbyak](https://github.com/herumi/xbyak),

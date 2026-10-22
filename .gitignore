@@ -30,3 +30,4 @@ rebuild.log
 !launcher/bloodborne.png
 # Official cover art: local only, never in the repository or a release
 launcher/art/
+compile_commands.json
