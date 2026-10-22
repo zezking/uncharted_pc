@@ -818,6 +818,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.process.wait_async(None, self.on_exit)
         self.update_launch_button()
         self.stack.set_visible_child_name("log")
+        # The game opens its own window; get the launcher out of its way (it used to stay on top
+        # of a game the user could hear but not see).
+        self.minimize()
 
     def read_line(self):
         self.stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_line)
@@ -860,6 +863,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.update_launch_button()
         self.update_game_status()
         self.append_log(tr("\n— игра завершилась (код {}) —\n").format(status))
+        self.present()
 
     def on_close(self, _window):
         self.store()
