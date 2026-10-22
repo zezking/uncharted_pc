@@ -40,10 +40,11 @@ software fallback for smoke tests.
 - **Frame interpolation**: FSR 3.1 (any GPU, 2×) — "Frame generation" in the launcher, or
   `BB_FRAME_GEN=fsr3`. It needs the upscaler on; DLSS Frame Generation stays Windows-only
   (NVIDIA ships no Linux `nvngx_dlssg`).
-- **DLSS 5 Neural Rendering** (experimental): a feature-18 pass after the upscaler
-  (`BB_DLSS_NR=1`), or DLSS5VKLayer for NVIDIA's Windows model (`BB_DLSS_NR=layer`). Both need
-  the `dlssnr` model, which NVIDIA does not distribute publicly; see
-  [`docs/DLSS5_NR.md`](docs/DLSS5_NR.md).
+- **DLSS 5 Neural Rendering**: works through DLSS5VKLayer (`BB_DLSS_NR=layer`) with NVIDIA's
+  official model, published in the public `ovrtx` wheel. `tools/dlss5/install-layer.sh` and
+  `tools/dlss5/install-model.sh` set it up; [`docs/DLSS5_NR.md`](docs/DLSS5_NR.md) has the
+  evidence. A native Linux `libnvidia-ngx-dlssnr.so` would use `BB_DLSS_NR=1` instead, but
+  NVIDIA does not publish one yet.
 - **Model detail, RCAS sharpening, object motion vectors** and an FPS cap, all live-applied
   through `bbport.ini` (no restart).
 - **Keyboard, mouse and controller** together, remappable; mouse look in all three games.
@@ -119,7 +120,7 @@ Saves and the shader cache go to `./user` in the checkout.
 | `BB_FULLSCREEN` | off | `1` for fullscreen |
 | `BB_FRAME_GEN` | `off` | `fsr3` (any GPU, 2×) or `dlss` (RTX 40/50, Windows only) |
 | `BB_DLSS` | `1` | `0` disables DLSS even when the bridge and NVIDIA's library are present |
-| `BB_DLSS_NR` | off | `1` native DLSS 5 Neural Rendering (needs `libnvidia-ngx-dlssnr.so`), `layer` through DLSS5VKLayer (needs `nvngx_dlssnr.dll`) |
+| `BB_DLSS_NR` | off | `1` native DLSS 5 Neural Rendering (needs `libnvidia-ngx-dlssnr.so`), `layer` through DLSS5VKLayer (works with NVIDIA's `ovrtx` model) |
 | `BB_MODS_ENABLED` | `1` | `0` disables file mods and texture replacements |
 | `BB_TIMEOUT` | `0` | watchdog timeout in seconds (0 = infinite) |
 | `BB_CONTENT_SKU` | `full` | `full` or `trial` |
@@ -153,9 +154,10 @@ Conventions and details: [`docs/MODS.md`](docs/MODS.md).
 - DLSS upscaling needs a build made with `DLSS_SDK_ROOT` (the bridge and NVIDIA's library are not
   in the default checkout) and a GeForce RTX. A newer `libnvidia-ngx-dlss.so.<version>` put in
   `user/dlss/` is preferred over the one shipped in `out/`. DLSS Frame Generation is Windows-only.
-- DLSS 5 Neural Rendering is wired but inert without NVIDIA's `dlssnr` model: the public SDK, the
-  driver and the NGX update server do not carry it; DLSS 5 games ship it. `tools/dlss5/model-status.sh`
-  says whether a copy is present, and `tools/dlss5/install-layer.sh` sets up the Wine layer route.
+- DLSS 5 Neural Rendering runs through DLSS5VKLayer: NVIDIA's model is fetched from the public
+  `ovrtx` wheel by `tools/dlss5/install-model.sh`, and the layer edits the presented frame (so the
+  HUD is inside the model's input). The native feature-18 pass stays inert until NVIDIA publishes
+  a Linux `libnvidia-ngx-dlssnr.so`; `tools/dlss5/model-status.sh` reports both forms.
 - Some effects sharpness/coverage depends on the dump version (1.00 vs 1.02); the pattern-matched
   hooks cover both, watch for the `Callbacks:` lines in the log.
 

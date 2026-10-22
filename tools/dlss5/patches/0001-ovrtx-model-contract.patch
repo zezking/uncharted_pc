@@ -1,0 +1,67 @@
+From: bbport contributors
+Subject: [PATCH] ngx_snippet: the official DLSSNR model's create/evaluate contract
+
+The DLSS5VKLayer helper was reverse-engineered against the game-bundled DLSS 5 runtime.
+The same model, shipped by NVIDIA in the public ovrtx wheel (pypi.nvidia.com/ovrtx),
+needs the public create keys as well: OutWidth/OutHeight, DLSS.Feature.Create.Flags and
+DLSSNR.Available/Enabled. Without them its CreateFeature(18) returns FAIL_FeatureNotSupported
+or FAIL_InvalidParameter. The model also queries the subrects of every optional surface
+even when the surface itself is null; answering those keeps the evaluate contract valid.
+
+Verified on an RTX 5070 Ti, driver 615.78.08, GE-Proton10-34: CreateFeature(18) -> 0x1 and
+the model composes frames (helper_frames and layer_frames in dlssnr-shmctl status advance).
+AGPL-3.0-or-later, like the file it patches.
+--- a/core/ngx_snippet.cpp
++++ b/core/ngx_snippet.cpp
+@@ -357,6 +357,11 @@
+     ps &= ParamSetUI(s.params, "DLSSNR.Hint.Render.Preset", 0u, &seh);
+     ps &= ParamSetUI(s.params, "Width", width, &seh);
+     ps &= ParamSetUI(s.params, "Height", height, &seh);
++    ps &= ParamSetUI(s.params, "OutWidth", width, &seh);
++    ps &= ParamSetUI(s.params, "OutHeight", height, &seh);
++    ps &= ParamSetUI(s.params, "DLSS.Feature.Create.Flags", 0u, &seh);
++    ps &= ParamSetUI(s.params, "DLSSNR.Available", 1u, &seh);
++    ps &= ParamSetUI(s.params, "DLSSNR.Enabled", 1u, &seh);
+     ps &= ParamSetUI(s.params, "PerfQualityValue", 3u, &seh);  // Balanced
+     ps &= ParamSetUI(s.params, "CreationNodeMask", 1u, &seh);
+     ps &= ParamSetUI(s.params, "VisibilityNodeMask", 1u, &seh);
+@@ -602,6 +607,27 @@
+         ParamSetUI(s.params, n[2], width, &seh);
+         ParamSetUI(s.params, n[3], height, &seh);
+     }
++    // The model validates every optional surface's subrect, even when the surface is null.
++    const char* optionalSubrects[][4] = {
++        { "DLSSNR.ControlMaskSubrectBaseX", "DLSSNR.ControlMaskSubrectBaseY",
++          "DLSSNR.ControlMaskSubrectWidth", "DLSSNR.ControlMaskSubrectHeight" },
++        { "DLSSNR.UISubrectBaseX", "DLSSNR.UISubrectBaseY", "DLSSNR.UISubrectWidth",
++          "DLSSNR.UISubrectHeight" },
++        { "DLSSNR.UIAlphaSubrectBaseX", "DLSSNR.UIAlphaSubrectBaseY", "DLSSNR.UIAlphaSubrectWidth",
++          "DLSSNR.UIAlphaSubrectHeight" },
++        { "DLSSNR.BackbufferSubrectBaseX", "DLSSNR.BackbufferSubrectBaseY",
++          "DLSSNR.BackbufferSubrectWidth", "DLSSNR.BackbufferSubrectHeight" },
++        { "DLSSNR.BidirectionalDistortionFieldSubrectBaseX",
++          "DLSSNR.BidirectionalDistortionFieldSubrectBaseY",
++          "DLSSNR.BidirectionalDistortionFieldSubrectWidth",
++          "DLSSNR.BidirectionalDistortionFieldSubrectHeight" },
++    };
++    for (auto& n : optionalSubrects) {
++        ParamSetUI(s.params, n[0], 0, &seh);
++        ParamSetUI(s.params, n[1], 0, &seh);
++        ParamSetUI(s.params, n[2], width, &seh);
++        ParamSetUI(s.params, n[3], height, &seh);
++    }
+     bool ps = true;
+     ps &= ParamSetF(s.params, "DLSSNR.Jitter.Offset.X", 0.0f, &seh);
+     ps &= ParamSetF(s.params, "DLSSNR.Jitter.Offset.Y", 0.0f, &seh);
+@@ -611,6 +637,11 @@
+     ps &= ParamSetF(s.params, "Sharpness", 0.0f, &seh);
+     ps &= ParamSetUI(s.params, "Width", width, &seh);
+     ps &= ParamSetUI(s.params, "Height", height, &seh);
++    ps &= ParamSetUI(s.params, "OutWidth", width, &seh);
++    ps &= ParamSetUI(s.params, "OutHeight", height, &seh);
++    ps &= ParamSetUI(s.params, "DLSS.Feature.Create.Flags", 0u, &seh);
++    ps &= ParamSetUI(s.params, "DLSSNR.Available", 1u, &seh);
++    ps &= ParamSetUI(s.params, "DLSSNR.Enabled", 1u, &seh);
+     ps &= ParamSetF(s.params, "DLSSNR.MVecScaleX", 1.0f, &seh);
+     ps &= ParamSetF(s.params, "DLSSNR.MVecScaleY", 1.0f, &seh);
+     ps &= ParamSetUI(s.params, "DLSSNR.DepthInverted", 1u, &seh);

@@ -33,12 +33,16 @@ SRC=$(find "$PORT/out/dlss5-layer-unpack" -maxdepth 2 -name install.sh -printf '
 [[ -n $SRC ]] || { echo "error: the tarball has no install.sh" >&2; exit 1; }
 "$SRC/install.sh" --prefix "$DEST" >/dev/null
 
+echo "Installed the layer: $DEST"
+
+# The release helper speaks the game-specific parameter ABI; the public NVIDIA model needs the
+# patched one. Build it now so the layer works out of the box.
+bash "$PORT/tools/dlss5/build-helper.sh"
+
 cat <<EOF
-Installed: $DEST
 Next:
   export PATH="$DEST/bin:\$PATH"
   dlssnr-helper init
-  dlssnr-helper doctor          # nvngx_dlssnr.dll is the one required missing file
-  dlssnr-helper import-binaries /path/to/folder/with/nvngx_dlssnr.dll
+  tools/dlss5/install-model.sh   # downloads NVIDIA's ovrtx wheel and imports nvngx_dlssnr.dll
   BB_DLSS_NR=layer ./uncharted.sh u1
 EOF
