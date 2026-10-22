@@ -41,6 +41,7 @@ if [[ -z ${CC:-} ]]; then
     fi
 fi
 if [[ -z ${CC:-} ]]; then echo 'Install GCC/Clang or set CC.' >&2; exit 1; fi
+if [[ -z ${CXX:-} ]]; then CXX=$(command -v c++ || command -v g++ || true); fi
 # Dependencies come from pkg-config (Vulkan loader/headers, SDL3). On NixOS the
 # environment is provided by shell.nix; re-enter it automatically if needed.
 if ! { command -v pkg-config >/dev/null && pkg-config --exists vulkan sdl3 && command -v cmake >/dev/null && command -v ninja >/dev/null; }; then
@@ -96,6 +97,15 @@ fi
 echo "Built $PWD/out/bb-probe"
 # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror "${includes[@]}" tools/gpu_capabilities.c "${libraries[@]}" -o out/bb-gpu-capabilities
+# Experimental DLSS 5 Neural Rendering probe (docs/DLSS5_NR.md). Not part of the game build:
+# it only answers whether this driver/GPU/model combination can run NGX feature 18 at all.
+if [[ -n ${DLSS_SDK_ROOT:-} && -n ${CXX:-} ]]; then
+    "$CXX" -std=c++20 -O2 -Wall -Wextra -Wno-missing-field-initializers \
+        -I"$DLSS_SDK_ROOT/include" "${includes[@]}" tools/dlss5_probe.cpp \
+        "$DLSS_SDK_ROOT/lib/Linux_x86_64/libnvsdk_ngx.a" -ldl "${libraries[@]}" \
+        -o out/dlss5_probe
+    echo "Built $PWD/out/dlss5_probe (DLSS 5 NR probe)"
+fi
 if [[ ${1:-} == --test ]]; then
     "$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -pthread "${includes[@]}" -I. -Isrc tests/test_pad.c "${libraries[@]}" -o out/pad-test
     out/pad-test
