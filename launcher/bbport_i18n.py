@@ -17,6 +17,12 @@ EN = {
         "(FSR or TAA). In game: Insert / L3+R3.",
     "Нужен апскейлер: с «Выключен» генерация кадров не работает":
         "An upscaler is required: frame generation does nothing with it Off",
+    # DLSS (Super Resolution now runs on Linux; DLSS 5 through DLSS5VKLayer)
+    "Готово: NVIDIA DLSS": "Ready: NVIDIA DLSS",
+    "Нет моста или библиотеки NVIDIA: пересоберите с DLSS_SDK_ROOT":
+        "No bridge or NVIDIA library: rebuild with DLSS_SDK_ROOT",
+    "Слой DLSS5VKLayer с официальной моделью NVIDIA: tools/dlss5/install-layer.sh":
+        "DLSS5VKLayer with NVIDIA's official model: tools/dlss5/install-layer.sh",
     # Honest settings page for the Uncharted port (no Bloodborne-only switches)
     "Модели": "Models",
     "Влияет сразу, без перезапуска": "Applies immediately, no restart",

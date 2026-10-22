@@ -40,7 +40,8 @@ MAX_LOG_LINES = 5000
 # Choices: (label, value). The first entry is the default. Labels are translated when shown.
 UI_LANGUAGES = [("Как в системе", ""), ("Русский", "ru"), ("English", "en")]
 UPSCALERS = [("FSR 4", "fsr4"), ("FSR 4.1.1", "fsr411"), ("FSR 3", "fsr3"),
-             ("TAA (нативное сглаживание)", "taa"), ("Выключен", "off")]
+             ("DLSS (NVIDIA RTX)", "dlss"), ("TAA (нативное сглаживание)", "taa"),
+             ("Выключен", "off")]
 PRESETS = [("Native AA", 0), ("Quality (x1.5)", 1), ("Balanced (x1.7)", 2),
            ("Performance (x2)", 3), ("Ultra Performance (x3)", 4)]
 # bbport.ini "frame_gen": FSR 3.1 interpolation on any GPU (DLSS FG needs the Windows DLL).
@@ -95,6 +96,7 @@ DEFAULTS = {
     "gpu_profile": False,
     "vk_validation": False,
     "extra_env": "",
+    "dlss5": False,
 }
 
 # bbport.ini keys the launcher edits; the rest of the file is kept.
@@ -202,6 +204,8 @@ def game_environment(s):
         env["BB_GPU_PROFILE"] = "1"
     if s["vk_validation"]:
         env["BB_VK_VALIDATION"] = "1"
+    if s.get("dlss5"):
+        env["BB_DLSS_NR"] = "layer"
     for item in s["extra_env"].split():
         if "=" in item:
             key, value = item.split("=", 1)
@@ -434,6 +438,11 @@ class LauncherWindow(Adw.ApplicationWindow):
                "(FSR или TAA). В игре — Insert / L3+R3."),
             FRAME_GEN, self.ini.get("frame_gen", "off"))
         upscaler.add(self.frame_gen_row)
+        self.dlss5_row = Adw.SwitchRow(
+            title="DLSS 5 Neural Rendering",
+            subtitle=tr("Слой DLSS5VKLayer с официальной моделью NVIDIA: tools/dlss5/install-layer.sh"),
+            active=bool(self.settings.get("dlss5", False)))
+        upscaler.add(self.dlss5_row)
         self.show_fps_row = Adw.SwitchRow(title=tr("Показывать FPS"),
                                           active=self.ini.get("show_fps") == "1")
         upscaler.add(self.show_fps_row)
@@ -560,6 +569,11 @@ class LauncherWindow(Adw.ApplicationWindow):
                                      int(combo_value(self.preset_row)))
             hint = tr("Ассеты для выбранного режима найдены") if not problem else (
                 tr("{}. Установите полный набор fsr4_411 в {}.").format(problem, directory))
+        elif value == "dlss":
+            bridge = PORT_DIR / "out" / "libbbport_dlss.so"
+            ngx = list((PORT_DIR / "out").glob("libnvidia-ngx-dlss.so.*"))
+            hint = tr("Готово: NVIDIA DLSS") if bridge.is_file() and ngx else tr(
+                "Нет моста или библиотеки NVIDIA: пересоберите с DLSS_SDK_ROOT")
         else:
             hint = tr("Сглаживание в разрешении вывода без модели FSR") if value == "taa" else None
         self.preset_row.set_sensitive(value not in ("taa", "off"))
@@ -603,6 +617,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         s["gpu_profile"] = self.profile_row.get_active()
         s["vk_validation"] = self.validation_row.get_active()
         s["extra_env"] = self.extra_row.get_text().strip()
+        s["dlss5"] = self.dlss5_row.get_active()
         s["mods_enabled"] = self.mods_enabled_row.get_active()
         self.save_mod_profile()
         self.save_patch_profile()
