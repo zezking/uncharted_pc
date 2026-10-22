@@ -110,6 +110,7 @@ INI_DEFAULTS = {
     "output_res": "1920x1080",
     "model_lod": "0",
     "live_resolution": "0",
+    "dlss_nr": "off",
     "frame_gen": "off",
 }
 
@@ -415,6 +416,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.upscaler_row = combo_row(tr("Апскейлер"), None, UPSCALERS, self.ini["upscaler"])
         self.upscaler_row.connect("notify::selected", lambda *_: self.update_upscaler_status())
         upscaler.add(self.upscaler_row)
+        self.dlss5_row = Adw.SwitchRow(
+            title="DLSS 5 Neural Rendering",
+            subtitle=self.dlss5_status(),
+            active=bool(self.settings.get("dlss5", False)))
+        upscaler.add(self.dlss5_row)
         self.preset_row = combo_row(tr("Пресет"), None, PRESETS, int(self.ini.get("preset", "4")))
         self.preset_row.connect("notify::selected", lambda *_: self.update_upscaler_status())
         self.output_row.connect("notify::selected", lambda *_: self.update_upscaler_status())
@@ -438,11 +444,6 @@ class LauncherWindow(Adw.ApplicationWindow):
                "(FSR или TAA). В игре — Insert / L3+R3."),
             FRAME_GEN, self.ini.get("frame_gen", "off"))
         upscaler.add(self.frame_gen_row)
-        self.dlss5_row = Adw.SwitchRow(
-            title="DLSS 5 Neural Rendering",
-            subtitle=tr("Слой DLSS5VKLayer с официальной моделью NVIDIA: tools/dlss5/install-layer.sh"),
-            active=bool(self.settings.get("dlss5", False)))
-        upscaler.add(self.dlss5_row)
         self.show_fps_row = Adw.SwitchRow(title=tr("Показывать FPS"),
                                           active=self.ini.get("show_fps") == "1")
         upscaler.add(self.show_fps_row)
@@ -557,6 +558,14 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.update_user_status()
         self.store()
 
+    def dlss5_status(self):
+        layer = PORT_DIR / "out" / "dlss5-layer" / "bin" / "dlssnr-helper"
+        data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+        model = data / "dlssnr" / "binaries" / "nvngx_dlssnr.dll"
+        if layer.is_file() and model.is_file():
+            return "Layer and NVIDIA model ready"
+        return "Not installed: tools/dlss5/install-layer.sh + install-model.sh"
+
     def update_upscaler_status(self):
         value = combo_value(self.upscaler_row)
         if value == "fsr4":
@@ -633,6 +642,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             "output_res": combo_value(self.output_row),
             "model_lod": combo_value(self.lod_row),
             "live_resolution": combo_value(self.live_row),
+            "dlss_nr": "layer" if self.dlss5_row.get_active() else "off",
         })
         save_ini(self.ini, self.ini_lines)
         self.ini, self.ini_lines = load_ini()

@@ -38,6 +38,11 @@ export BB_VELOCITY_PS="${BB_VELOCITY_PS:-f4b18264}"
 export BB_UPSCALE_BEFORE_CS="${BB_UPSCALE_BEFORE_CS:-aec539f0}"
 export BB_HUDLESS_PS="${BB_HUDLESS_PS:-484cdbf5}"
 export BB_LOADEXEC_FILE="$OUT_ROOT/loadexec.txt"
+# A persistent choice saved by the launcher (bbport.ini) applies to the desktop game shortcuts too.
+if [ -z "${BB_DLSS_NR:-}" ] && [ -f "${BB_CONFIG:-}" ]; then
+    nr_ini=$(sed -n 's/^dlss_nr=//p' "$BB_CONFIG" | tail -n 1)
+    [ -n "$nr_ini" ] && export BB_DLSS_NR="$nr_ini"
+fi
 # DLSS 5 Neural Rendering (BB_DLSS_NR):
 #   1     the port's own NGX feature 18 - needs libnvidia-ngx-dlssnr.so, which NVIDIA does not
 #         publish; without it the in-game pass logs the reason and does nothing.
