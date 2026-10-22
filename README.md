@@ -146,7 +146,8 @@ Conventions and details: [`docs/MODS.md`](docs/MODS.md).
 
 - Frame rates above 120 are experimental.
 - DLSS upscaling needs a build made with `DLSS_SDK_ROOT` (the bridge and NVIDIA's library are not
-  in the default checkout) and a GeForce RTX. DLSS Frame Generation is Windows-only.
+  in the default checkout) and a GeForce RTX. A newer `libnvidia-ngx-dlss.so.<version>` put in
+  `user/dlss/` is preferred over the one shipped in `out/`. DLSS Frame Generation is Windows-only.
 - Some effects sharpness/coverage depends on the dump version (1.00 vs 1.02); the pattern-matched
   hooks cover both, watch for the `Callbacks:` lines in the log.
 

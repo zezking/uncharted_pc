@@ -97,8 +97,21 @@ dlssnr_vk_init / dlssnr_vk_create  (OptiScaler's Windows forwarder)  ->  nvngx_d
 3. **The sanctioned model channel fails here.** The driver ships `nvidia-ngx-updater`, which
    downloads models into `ngx_models_path`. Enabled through `~/.config/nvidia-ngx-conf.json`
    (`allow_ngx_updater: true`), it creates the models directory and then fails to fetch NVIDIA's
-   server config (`curl status=22`, 0-byte `Linux_amd64_nvngx_server_config.txt`). It did learn the
-   path: NGX now searches `user/dlss-models/models/dlss/versions/0/files` for feature modules.
+   server config (`curl status=22`, 0-byte `Linux_amd64_nvngx_server_config.txt`). With
+   `__NGX_LOG_LEVEL=3` its own log (`user/dlss-models/models/nvngx_update.log`) shows the failure
+   before any feature is named:
+
+   ```text
+   [processSystemInfo] found gpu arch 0x1b0 driver r615.78
+   [downloadFile] curl failed: HTTP response code said error
+   [DownloadAppIndependentFiles] error: Failed to download file nvngx_server_config
+   ```
+
+   So even the app-independent path never reaches a feature list; the updater is not a way to get
+   the model on this system today. NGX itself did learn the path: it searches
+   `user/dlss-models/models/dlss/versions/0/files` for feature modules.
+4. **The public SDK does not carry it either.** The newest release (310.9.16, 2026-10-16) ships
+   `libnvidia-ngx-dlss`, `-dlssd` and `-dlssg` for Linux; no `-dlssnr`.
 
 ## What is in this branch
 
