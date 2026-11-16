@@ -11,6 +11,7 @@
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
+#include "video_core/renderer_vulkan/vk_vram.h"
 #include "video_core/texture_cache/blit_helper.h"
 #include "video_core/texture_cache/image.h"
 
@@ -89,9 +90,7 @@ static vk::FormatFeatureFlags2 FormatFeatureFlags(const vk::ImageUsageFlags usag
 }
 
 UniqueImage::~UniqueImage() {
-    if (image) {
-        vmaDestroyImage(allocator, image, allocation);
-    }
+    Destroy();
 }
 
 void UniqueImage::Destroy() {
@@ -99,6 +98,9 @@ void UniqueImage::Destroy() {
         vmaDestroyImage(allocator, image, allocation);
         image = vk::Image{};
         allocation = {};
+        Vulkan::Vram::image_bytes.fetch_sub(size_bytes, std::memory_order_relaxed);
+        Vulkan::Vram::image_count.fetch_sub(1, std::memory_order_relaxed);
+        size_bytes = 0;
     }
 }
 
@@ -117,12 +119,39 @@ void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
     const VkImageCreateInfo image_ci_unsafe = static_cast<VkImageCreateInfo>(image_ci);
     VkImage unsafe_image{};
     VmaAllocationInfo alloc_info{};
-    VkResult result = vmaCreateImage(allocator, &image_ci_unsafe, &alloc_ci, &unsafe_image,
-                                     &allocation, &alloc_info);
+    VkResult result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    u64 estimate = 0;
+    if (Vulkan::Vram::TestLimit() && device) {
+        const vk::DeviceImageMemoryRequirements req{.pCreateInfo = &image_ci};
+        estimate = device.getImageMemoryRequirements(req).memoryRequirements.size;
+    }
+    if (Vulkan::Vram::Allows(estimate)) {
+        result = vmaCreateImage(allocator, &image_ci_unsafe, &alloc_ci, &unsafe_image, &allocation,
+                                &alloc_info);
+    }
+    if (result != VK_SUCCESS && !Vulkan::Vram::Legacy()) {
+        // bbport: over the driver's budget. Evicting from here is not safe (the caller holds the
+        // texture cache and may be walking it): ask the collector to be aggressive at the next
+        // submission and let the driver place the image outside the budget (it pages other
+        // memory out; on a card that really has no room this still fails).
+        Vulkan::Vram::failed_allocs.fetch_add(1, std::memory_order_relaxed);
+        Vulkan::Vram::urgent.store(true, std::memory_order_relaxed);
+        if (!Vulkan::Vram::Strict() || Vulkan::Vram::Allows(estimate)) {
+            VmaAllocationCreateInfo relaxed = alloc_ci;
+            relaxed.flags &= ~VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT;
+            result = vmaCreateImage(allocator, &image_ci_unsafe, &relaxed, &unsafe_image,
+                                    &allocation, &alloc_info);
+            if (result == VK_SUCCESS) {
+                Vulkan::Vram::recovered_allocs.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+    }
     ASSERT_MSG(result == VK_SUCCESS, "Failed allocating image with error {}",
                vk::to_string(vk::Result{result}));
     image = vk::Image{unsafe_image};
     size_bytes = alloc_info.size;
+    Vulkan::Vram::image_bytes.fetch_add(size_bytes, std::memory_order_relaxed);
+    Vulkan::Vram::image_count.fetch_add(1, std::memory_order_relaxed);
 }
 
 Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
@@ -282,15 +311,29 @@ void Image::GetBarriers(Barriers& barriers, vk::ImageLayout dst_layout, vk::Acce
         // In case of partial transition, we need to change the specified subresources only.
         // Otherwise all subresources need to be set to the same state so we can use a full
         // resource transition for the next time.
+        // A garbage T# can also ask for layers past the image: mip * layers + layer then landed on
+        // the next mip's state and the barrier named a layer the image does not have. The range
+        // stops at the image's own levels and layers (BilalReloaded's port 0.8.3, via El Dorado
+        // 778cc70c).
+        const u32 level_end =
+            needs_partial_transition
+                ? std::min<u32>(info.resources.levels,
+                                subres_range->base.level + subres_range->extent.levels)
+                : info.resources.levels;
+        const u32 layer_end =
+            needs_partial_transition
+                ? std::min<u32>(info.resources.layers,
+                                subres_range->base.layer + subres_range->extent.layers)
+                : info.resources.layers;
         const auto mips =
             needs_partial_transition
-                ? std::ranges::views::iota(subres_range->base.level,
-                                           subres_range->base.level + subres_range->extent.levels)
+                ? std::ranges::views::iota(std::min<u32>(subres_range->base.level, level_end),
+                                           level_end)
                 : std::views::iota(0u, info.resources.levels);
         const auto layers =
             needs_partial_transition
-                ? std::ranges::views::iota(subres_range->base.layer,
-                                           subres_range->base.layer + subres_range->extent.layers)
+                ? std::ranges::views::iota(std::min<u32>(subres_range->base.layer, layer_end),
+                                           layer_end)
                 : std::views::iota(0u, info.resources.layers);
 
         for (u32 mip : mips) {

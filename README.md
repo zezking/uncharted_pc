@@ -170,7 +170,8 @@ Thanks to Mindro for the shadPS4 Uncharted build that showed which problems to l
 Also used: [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) and the AMD FidelityFX SDK (FSR),
 FSR 4 assets from [FireBurn/Q2RTX](https://github.com/FireBurn/Q2RTX), the
 [NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) (`nvngx_dlss.dll`, Windows builds only, under
-NVIDIA's license), [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9),
+NVIDIA's license), [Intel XeSS SDK](https://github.com/intel/xess) (`libxess.dll`, Windows builds
+only, under Intel's license), [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9),
 [SDL3](https://github.com/libsdl-org/SDL), [FFmpeg](https://ffmpeg.org),
 [Dear ImGui](https://github.com/ocornut/imgui), [sirit](https://github.com/shadps4-emu/sirit),
 [magic_enum](https://github.com/Neargye/magic_enum), [xbyak](https://github.com/herumi/xbyak),

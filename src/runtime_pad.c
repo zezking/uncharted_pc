@@ -10,6 +10,7 @@
  *       lefttrigger righttrigger leftstick rightstick back start dpup dpdown dpleft dpright
  *       touchpad misc1 paddle1..paddle4) or "none", for the button actions above.
  *   mouse_look=1  mouse_sensitivity=1.0  mouse_invert_y=0  pad_invert_y=0
+ *   pad_vibration=1  pad_vibration_strength=100
  *
  * Defaults (no file): WASD move, mouse look, left button R2 (fire), right button L2 (aim),
  * Space Cross, C Circle, F Square, E Triangle, Q L1, G R1, Left Shift L3, V R3, Escape/Enter
@@ -19,6 +20,7 @@
 #include "gpu/bbgpu.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdatomic.h>
 #include <string.h>
 #include <pthread.h>
 #include <time.h>
@@ -102,8 +104,11 @@ static SDL_Gamepad *current_gamepad(void) {
 #define MOUSE_DEGREES_PER_PIXEL 0.15f
 
 /* ---- bindings (input.ini) ---------------------------------------------------------------- */
-enum { BIND_KEY=1, BIND_MOUSE, BIND_WHEEL };
-typedef struct { uint8_t kind; int16_t code; } Bind;
+/* BIND_KEY: a physical key (SDL scancode, US position). BIND_LAYOUT: a character key the player
+ * chose, found in the current keyboard layout (SDL keycode), so "Z" is the key labelled Z on an
+ * AZERTY keyboard too. The default letters stay positions: WASD is ZQSD on AZERTY. */
+enum { BIND_KEY=1, BIND_MOUSE, BIND_WHEEL, BIND_LAYOUT };
+typedef struct { uint8_t kind; int32_t code; } Bind;
 typedef struct { const char *name; uint32_t ps; const char *keys; const char *pad; } Action;
 enum { A_LS_UP=16, A_LS_DOWN, A_LS_LEFT, A_LS_RIGHT, A_RS_UP, A_RS_DOWN, A_RS_LEFT, A_RS_RIGHT, ACTIONS };
 static const Action actions[ACTIONS]={
@@ -122,19 +127,34 @@ static const Action actions[ACTIONS]={
 static struct {
     Bind keys[ACTIONS][2];
     int pad[16];               /* SDL_GamepadButton, PAD_TRIGGER_*, or -1 */
-    int mouse_look, mouse_invert_y, pad_invert_y;
+    int mouse_look, mouse_invert_y, pad_invert_y, pad_vibration, pad_vibration_strength;
     float mouse_sensitivity;
 } input;
 
-static Bind parse_bind(const char *name) {
+/* Whether `name` is one of the keys in `defaults` ("Escape|Return"). */
+static int default_key(const char *name, const char *defaults) {
+    const size_t length=strlen(name);
+    for (const char *d=defaults; d && *d; ) {
+        const char *end=strchr(d,'|');
+        const size_t n=end ? (size_t)(end-d) : strlen(d);
+        if (n==length && !SDL_strncasecmp(d,name,n)) return 1;
+        d=end ? end+1 : NULL;
+    }
+    return 0;
+}
+static Bind parse_bind(const char *name, const char *defaults) {
     static const struct { const char *name; uint8_t kind; int16_t code; } mouse[]={
         {"Mouse Left",BIND_MOUSE,1}, {"Mouse Right",BIND_MOUSE,2}, {"Mouse Middle",BIND_MOUSE,4},
         {"Mouse 4",BIND_MOUSE,8}, {"Mouse 5",BIND_MOUSE,16}, {"Wheel Up",BIND_WHEEL,1}, {"Wheel Down",BIND_WHEEL,-1},
     };
     for (size_t i=0;i<sizeof(mouse)/sizeof(*mouse);++i)
         if (!SDL_strcasecmp(name,mouse[i].name)) return (Bind){mouse[i].kind,mouse[i].code};
+    if (name[0]>' ' && name[0]<127 && !name[1] && !default_key(name,defaults)) {
+        const SDL_Keycode key=SDL_GetKeyFromName(name);
+        if (key!=SDLK_UNKNOWN) return (Bind){BIND_LAYOUT,(int32_t)key};
+    }
     const SDL_Scancode code=SDL_GetScancodeFromName(name);
-    return code==SDL_SCANCODE_UNKNOWN ? (Bind){0,0} : (Bind){BIND_KEY,(int16_t)code};
+    return code==SDL_SCANCODE_UNKNOWN ? (Bind){0,0} : (Bind){BIND_KEY,(int32_t)code};
 }
 static void set_keys(int action, const char *value) {
     char text[128];
@@ -142,8 +162,8 @@ static void set_keys(int action, const char *value) {
     input.keys[action][0]=input.keys[action][1]=(Bind){0,0};
     char *second=strchr(text,'|');
     if (second) *second++=0;
-    if (*text) input.keys[action][0]=parse_bind(text);
-    if (second && *second) input.keys[action][1]=parse_bind(second);
+    if (*text) input.keys[action][0]=parse_bind(text,actions[action].keys);
+    if (second && *second) input.keys[action][1]=parse_bind(second,actions[action].keys);
 }
 static int parse_pad(const char *value) {
     if (!SDL_strcasecmp(value,"lefttrigger")) return PAD_TRIGGER_LEFT;
@@ -157,6 +177,7 @@ static void load_input(void) {
         if (a<16) input.pad[a]=parse_pad(actions[a].pad);
     }
     input.mouse_look=1; input.mouse_sensitivity=1.0f;
+    input.pad_vibration=1; input.pad_vibration_strength=100;
     const char *path=getenv("BB_INPUT_CONFIG");
     FILE *f=path && *path ? fopen(path,"r") : NULL;
     if (f) {
@@ -171,6 +192,8 @@ static void load_input(void) {
             else if (!strcmp(key,"mouse_sensitivity")) input.mouse_sensitivity=(float)atof(value);
             else if (!strcmp(key,"mouse_invert_y")) input.mouse_invert_y=atoi(value)!=0;
             else if (!strcmp(key,"pad_invert_y")) input.pad_invert_y=atoi(value)!=0;
+            else if (!strcmp(key,"pad_vibration")) input.pad_vibration=atoi(value)!=0;
+            else if (!strcmp(key,"pad_vibration_strength")) input.pad_vibration_strength=atoi(value);
             else for (int a=0;a<ACTIONS;++a) {
                 if (!strncmp(key,"key.",4) && !strcmp(key+4,actions[a].name)) set_keys(a,value);
                 else if (a<16 && !strncmp(key,"pad.",4) && !strcmp(key+4,actions[a].name)) input.pad[a]=parse_pad(value);
@@ -181,6 +204,8 @@ static void load_input(void) {
                input.mouse_look ? "on" : "off",input.mouse_sensitivity);
     }
     if (input.mouse_sensitivity<=0.0f) input.mouse_sensitivity=1.0f;
+    if (input.pad_vibration_strength<0) input.pad_vibration_strength=0;
+    if (input.pad_vibration_strength>100) input.pad_vibration_strength=100;
     bbgpu_mouse_configure(input.mouse_look);
 }
 
@@ -202,9 +227,24 @@ static uint8_t mouse_axis(float rate) {
 static int bind_down(const Bind *b, const bool *k, uint32_t mouse, uint64_t now) {
     switch (b->kind) {
     case BIND_KEY: return k && k[b->code];
+    case BIND_LAYOUT: {
+        const SDL_Scancode code=k ? SDL_GetScancodeFromKey((SDL_Keycode)b->code,NULL) : SDL_SCANCODE_UNKNOWN;
+        return code!=SDL_SCANCODE_UNKNOWN && k[code];
+    }
     case BIND_MOUSE: return (mouse & (uint32_t)b->code)!=0;
     case BIND_WHEEL: return now<wheel_until_us[b->code>0 ? 0 : 1];
     default: return 0;
+    }
+}
+/* Once the keyboard is up: where the layout put each character key the player chose. */
+static void log_layout_keys(void) {
+    for (int a=0;a<ACTIONS;++a) for (int i=0;i<2;++i) {
+        const Bind *b=&input.keys[a][i];
+        if (b->kind!=BIND_LAYOUT) continue;
+        const SDL_Scancode code=SDL_GetScancodeFromKey((SDL_Keycode)b->code,NULL);
+        printf("Runtime: key.%s %s: the key labelled so in this keyboard layout (US position %s)\n",
+               actions[a].name,SDL_GetKeyName((SDL_Keycode)b->code),
+               code==SDL_SCANCODE_UNKNOWN ? "none" : SDL_GetScancodeName(code));
     }
 }
 static int action_down(int a, const bool *k, uint32_t mouse, uint64_t now) {
@@ -558,10 +598,140 @@ _Static_assert(sizeof(u2_focus_reset_100)==56 && sizeof(u2_focus_reset_102)==58,
 #define CC8 0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc
 static const unsigned char u2_leg_ik_zero_100[]={U2_LEG_IK_ZERO(0x2d),CC8,CC8,CC8,CC8,CC8};
 static const unsigned char u2_leg_ik_zero_102[]={U2_LEG_IK_ZERO(0x2f),CC8,CC8,CC8,CC8,CC8,0xcc,0xcc};
+
+/* U1 and U2 "pAction != NULL" (moveactioncontroller.cpp:40), from Mevlock's dev fork: the
+ * player's move actions come from a pool of 64 slots. Two move states swapping every frame
+ * (landing into a fight, often right after a jump) keep one action each swap; at 144 FPS bursts
+ * took 16-30 slots, and a longer one filled the pool and stopped the game. The slot count passed
+ * where the character is set up becomes 256 (+144 KB from the character's heap). One site in U1
+ * and one in U2, in every build; U3 has no such pool. */
+static const unsigned char move_pool_256[]={0xb9,0x00,0x01,0x00,0x00}; /* mov ecx, 256 */
 _Static_assert(sizeof(u2_leg_ik_zero_100)==51 && sizeof(u2_leg_ik_zero_102)==53,"patch sizes");
+/* U3 Player::UpdateFocus (player.cpp:1897, assertion m_lookAt.X() == m_lookAt.X(): the crash
+ * climbing the fort in chapter 8). The point Nate looks at ([player+0xef0], velocity +0xf00)
+ * springs towards a target; once NaN it stays NaN, and the function's own reset (taken when the
+ * point is far off) never runs for it: NaN compares false. The assertion's path now takes that
+ * reset when the target is a number (the velocity register zeroed first, as on the reset's usual
+ * way in); a NaN target still stops the game. BilalReloaded's fix for 1.02 (his Uncharted port,
+ * GPL v2, GitHub #13 there), and the same for 1.00 (reset at 0x390779, target at rbp-0xa0, zero in
+ * xmm4). */
+static const unsigned char u3_focus_reset_100[]={
+    0xc5,0xd8,0x57,0xe4,                          /* vxorps xmm4, xmm4, xmm4 */
+    0xc5,0xf8,0x28,0x85,0x60,0xff,0xff,0xff,      /* vmovaps xmm0, [rbp-0xa0] (the target) */
+    0xc5,0xf8,0xc2,0xc8,0x00,                     /* vcmpeqps xmm1, xmm0, xmm0 */
+    0xc5,0xf8,0x50,0xc1,                          /* vmovmskps eax, xmm1 */
+    0x83,0xf8,0x0f,                               /* cmp eax, 15 */
+    0x0f,0x84,0xa3,0xfe,0xff,0xff,                /* je the reset (0x390779) */
+    0xcd,0x41,                                    /* the target is NaN too: trap as before */
+    CC8,CC8,0xcc,0xcc,0xcc,
+};
+static const unsigned char u3_focus_reset_102[]={
+    0xc5,0xd0,0x57,0xed,0xc5,0xf8,0x28,0x45,0x80,0xc5,0xf8,0xc2,0xc8,0x00,0xc5,0xf8,0x50,0xc1,
+    0x83,0xf8,0x0f,0x0f,0x84,0xa5,0xfe,0xff,0xff,0xcd,0x41,CC8,CC8,CC8,
+};
+_Static_assert(sizeof(u3_focus_reset_100)==51 && sizeof(u3_focus_reset_102)==53,"patch sizes");
+/* Render command contexts (ndgi), from Mevlock's dev fork: Begin and End keep a per-thread flag,
+ * set while a job worker has a context open (runtime_ndgi_open, cleared too when a fiber leaves
+ * the thread, runtime_fiber.c), used by the job wait patch in probe.c. A context records its
+ * worker at Begin (+0xe810) and asserts the same one at End ("m_workerThreadIndex ==
+ * GetCurrentWorkerThreadIndex()"). One site each in all three games. */
+extern _Thread_local int runtime_ndgi_open; /* runtime_fiber.c */
+static void __attribute__((ms_abi)) ndgi_begin(uint64_t rdi, uint64_t rsi, uint64_t image, uint64_t r14,
+                                               const RuntimeGuestRegs *regs) {
+    (void)rdi; (void)rsi; (void)image; (void)r14; (void)regs;
+    runtime_ndgi_open=1;
+}
+static void __attribute__((ms_abi)) ndgi_end(uint64_t rdi, uint64_t rsi, uint64_t image, uint64_t r14,
+                                             const RuntimeGuestRegs *regs) {
+    (void)rdi; (void)rsi; (void)image; (void)r14; (void)regs;
+    runtime_ndgi_open=0;
+}
 /* The camera code, the pad code and the assertion are found by their instructions, so a build of the
  * game that has them works (version 1.00 and 1.02 are known; "build" below). RIP-relative
  * displacements and call targets are wildcards. Entries with one name are variants for the builds. */
+/* U2 Chapter Select weapons (issue #16, 2026-11-06): the menu's Chapter Select plays the chapter's
+ * task group (PlayTask, mode 1). PlayTask first resets the player's settings to the default set
+ * (459d0e4e: only the .45 Defender, 40 rounds) and then applies the weapon set of the task it played
+ * or its parents; a group has none. The chapter's first checkpoint applies its own set when it
+ * activates only if its tasks.bin flags carry 0x20, and the first checkpoints of chapters 8 and 13
+ * (war-temple-1-inside-temple, valley-start) do not: Nate starts with the Defender, whose model
+ * those levels never load, so it is invisible and silent (the overlay's checkpoint jump plays the
+ * checkpoint itself and gets its Beretta, rifle and grenade). Here, after PlayTask(mode 1) of a task
+ * without data (a group), the first playable task that activates gets its set as flag 0x20 would
+ * give it (when the set has a gun); once. Continue (mode 2), checkpoint restarts and jumps to a
+ * checkpoint do not arm it. Chapters it changes: 6-10, 13, 14, 18, 20, 23, 24, 26.
+ * BB_CHAPTER_WEAPONS=0: off. */
+typedef void (__attribute__((sysv_abi)) *U2ApplySettings)(uint32_t set);
+static _Atomic int u2_chapter_start; /* armed by a group's PlayTask(mode 1) */
+static int u2_chapter_weapons_on(void) {
+    static int on=-1;
+    if (on<0) { const char *e=getenv("BB_CHAPTER_WEAPONS"); on=!(e && e[0]=='0'); }
+    return on;
+}
+static void u2_chapter_play(uint64_t task, uint64_t mode) {
+    if (!u2_chapter_weapons_on() || task<0x10000) return;
+    const int group=*(const uint64_t *)(uintptr_t)(task+0x50)==0;
+    atomic_store(&u2_chapter_start,(uint32_t)mode==1 && group);
+}
+static const unsigned char u2_apply_settings_eu[]={0x55,0x48,0x89,0xe5,0x31,0xf6,0xe8,0x25,0x2c,0xfd,0xff,0x48,0x85,
+                                                   0xc0,0x74,0x12,0x48,0x8d,0x3d,0xf1,0xd9,0xb9,0x00,0xb9};
+static const unsigned char u2_apply_settings_us[]={0x55,0x48,0x89,0xe5,0xe8,0x97,0x4e,0xfb,0xff,0x48,0x85,0xc0,0x74,
+                                                   0x17,0x48,0x8b,0x30,0x48,0x85,0xf6,0x74,0x0f,0x48,0x8d};
+static void u2_chapter_activate(uint64_t task, uint64_t image, uint64_t apply, const unsigned char *code, size_t size) {
+    if (!atomic_load(&u2_chapter_start) || task<0x10000) return;
+    if (memcmp((const void *)(uintptr_t)(image+apply),code,size)) {
+        atomic_store(&u2_chapter_start,0);
+        printf("Chapter weapons: the settings function is not where expected; nothing applied\n");
+        return;
+    }
+    const unsigned char *t=(const unsigned char *)(uintptr_t)task;
+    const unsigned char *data=*(const unsigned char *const *)(t+0x50);
+    if (!data || !(*(const uint32_t *)(data+0xd0)&6)) return; /* not playable (a group): wait */
+    atomic_store(&u2_chapter_start,0);
+    const uint32_t flags=*(const uint32_t *)(t+0x48), set=*(const uint32_t *)(data+0xc8);
+    if (flags&0x20 || !set) return; /* the game applies it itself */
+    /* Only a set with a gun: some first checkpoints name the empty set (65759d0e, the unarmed openings'),
+     * where the Defender is better than nothing (chapter 12, war-escape-watertower-fight). The set: five
+     * slots {name, weapon id +8, ammo +0x10} of 0x18 bytes; guns in the first three, f114b39d = none.
+     * The lookup is the one the settings function calls (EU: (id, 0) -> set; 1.02: (id) -> &set). */
+    const unsigned char *found=NULL;
+    if (apply==0x43b7e0) {
+        found=((const unsigned char *(__attribute__((sysv_abi)) *)(uint32_t, int))(uintptr_t)(image+0x40e410))(set,0);
+    } else {
+        const unsigned char *const *p=
+            ((const unsigned char *const *(__attribute__((sysv_abi)) *)(uint32_t))(uintptr_t)(image+0xa15300))(set);
+        found=p ? *p : NULL;
+    }
+    int gun=0;
+    for (int i=0;found && i<3;++i) {
+        const uint32_t weapon=*(const uint32_t *)(found+8+0x18*i);
+        if (weapon && weapon!=0xf114b39du) gun=1;
+    }
+    if (!gun) {
+        printf("Chapter weapons: Chapter Select start at task %08x: its set %08x has no gun; the game's "
+               "default kept\n",*(const uint32_t *)(t+8),set);
+        return;
+    }
+    printf("Chapter weapons: Chapter Select start at task %08x: its weapon set %08x applied (the game "
+           "leaves the default .45 Defender there)\n",*(const uint32_t *)(t+8),set);
+    fflush(stdout);
+    ((U2ApplySettings)(uintptr_t)(image+apply))(set);
+}
+static void __attribute__((ms_abi)) u2_chapter_play_hook(uint64_t rdi, uint64_t rsi, uint64_t image, uint64_t r14,
+                                                       const RuntimeGuestRegs *regs) {
+    (void)image; (void)r14; (void)regs;
+    u2_chapter_play(rdi,rsi);
+}
+static void __attribute__((ms_abi)) u2_chapter_activate_eu(uint64_t rdi, uint64_t rsi, uint64_t image, uint64_t r14,
+                                                           const RuntimeGuestRegs *regs) {
+    (void)rsi; (void)r14; (void)regs;
+    u2_chapter_activate(rdi,image,0x43b7e0,u2_apply_settings_eu,sizeof(u2_apply_settings_eu));
+}
+static void __attribute__((ms_abi)) u2_chapter_activate_us(uint64_t rdi, uint64_t rsi, uint64_t image, uint64_t r14,
+                                                           const RuntimeGuestRegs *regs) {
+    (void)rsi; (void)r14; (void)regs;
+    u2_chapter_activate(rdi,image,0xa60460,u2_apply_settings_us,sizeof(u2_apply_settings_us));
+}
 static const RuntimeGuestCallback guest_callbacks[]={
     /* U1 follow camera, build 100 */
     {"U1 follow camera (mouse)",
@@ -701,6 +871,24 @@ static const RuntimeGuestCallback guest_callbacks[]={
       "8d 35 ?? ?? ?? ?? 48 8d 15 ?? ?? ?? ?? 48 8d 0d ?? ?? ?? ?? "
       "41 b8 87 01 00 00 45 31 c9 ff d0 cd 41 c4 c1 78 28 07 c4 e3 79 04 c0 01",
       0x0, 53, NULL, u2_leg_ik_zero_102},
+    /* U1 and U2 move action pool: mov edx,6; mov ecx,64 (slots); mov r8d,32 */
+    {"U1/U2 move action pool 256 slots",
+      "ba 06 00 00 00 b9 40 00 00 00 41 b8 20 00 00 00",
+      0x5, 5, NULL, move_pool_256},
+    /* U3 player focus NaN reset, build 100 */
+    {"U3 player focus NaN reset",
+      "c4 e3 79 04 cb 00 c5 f0 c2 c9 00 c5 f8 50 c1 83 f8 0f 74 38 "
+      "e8 ?? ?? ?? ?? 48 85 c0 74 27 48 8d 3d ?? ?? ?? ?? 48 8d 35 "
+      "?? ?? ?? ?? 48 8d 15 ?? ?? ?? ?? 48 8d 0d ?? ?? ?? ?? 41 b8 "
+      "69 07 00 00 45 31 c9 ff d0 cd 41 c5 f8 28 45 c0",
+      0x14, 51, NULL, u3_focus_reset_100},
+    /* U3 player focus NaN reset, build 102 (BilalReloaded) */
+    {"U3 player focus NaN reset",
+      "c4 e3 79 04 cb 00 c5 f0 c2 c9 00 c5 f8 50 c1 83 f8 0f 74 3a "
+      "48 8b 05 ?? ?? ?? ?? 48 85 c0 74 27 48 8d 3d ?? ?? ?? ?? 48 "
+      "8d 35 ?? ?? ?? ?? 48 8d 15 ?? ?? ?? ?? 48 8d 0d ?? ?? ?? ?? "
+      "41 b8 6a 07 00 00 45 31 c9 ff d0 cd 41",
+      0x14, 53, NULL, u3_focus_reset_102},
     /* U2 camera focus NaN reset, build 100 */
     {"U2 camera focus NaN reset",
       "e8 ?? ?? ?? ?? 48 85 c0 74 27 48 8d 3d ?? ?? ?? ?? 48 8d 35 "
@@ -713,11 +901,44 @@ static const RuntimeGuestCallback guest_callbacks[]={
       "8d 35 ?? ?? ?? ?? 48 8d 15 ?? ?? ?? ?? 48 8d 0d ?? ?? ?? ?? "
       "41 b8 4d 04 00 00 45 31 c9 ff d0 cd 41 c5 f8 28 45 d0",
       0x0, 58, NULL, u2_focus_reset_102},
+    /* Render context Begin, build 100: mov [r12+0xe810], rax */
+    {"Job render context begin", "49 89 84 24 10 e8 00 00", 0x0, 8, ndgi_begin, NULL},
+    /* build 102: mov [r15+0xe810], r12 */
+    {"Job render context begin", "4d 89 a7 10 e8 00 00", 0x0, 7, ndgi_begin, NULL},
+    /* Render context End, build 100: mov rbx,[r14+0xe810]; call GetCurrentWorkerThreadIndex;
+     * cmp rbx,rax; je */
+    {"Job render context end", "49 8b 9e 10 e8 00 00 e8 ?? ?? ?? ?? 48 39 c3 74", 0x0, 7, ndgi_end, NULL},
+    /* build 102: cmp byte [r15+0xe7dc],0; je; mov r12,[r15+0xe810] (the index call is inlined) */
+    {"Job render context end", "41 80 bf dc e7 00 00 00 0f 84 ?? ?? ?? ?? 4d 8b a7 10 e8 00 00",
+      14, 7, ndgi_end, NULL},
 
+    /* U2 Chapter Select weapons (issue #16, Mevlock): PlayTask and TaskActivate by their first 40
+     * bytes (EU 1.00, 1.02); the settings function is checked before it is called. */
+    {"U2 Chapter Select weapons: PlayTask",
+      "55 48 89 e5 41 57 41 56 41 55 41 54 53 48 81 e4 e0 ff ff ff 48 81 ec 60 01 00 00 89 f3 49 89 fd 4c 8b 3d 11 c0 a2 00 49",
+      0x0, 6, u2_chapter_play_hook, NULL},
+    {"U2 Chapter Select weapons: TaskActivate",
+      "55 48 89 e5 41 57 41 56 41 55 41 54 53 48 81 e4 e0 ff ff ff 48 81 ec a0 02 00 00 49 89 fd 48 8b 05 73 81 a2 00 48 8b 00",
+      0x0, 6, u2_chapter_activate_eu, NULL},
+    {"U2 Chapter Select weapons: PlayTask",
+      "55 48 89 e5 41 57 41 56 41 55 41 54 53 48 81 e4 e0 ff ff ff 48 81 ec 80 01 00 00 41 89 f6 48 89 fb 4c 8b 3d 18 2e 5f 00",
+      0x0, 6, u2_chapter_play_hook, NULL},
+    {"U2 Chapter Select weapons: TaskActivate",
+      "55 48 89 e5 41 57 41 56 41 55 41 54 53 48 81 e4 e0 ff ff ff 48 81 ec a0 02 00 00 48 89 fb 48 8b 05 bb e8 5e 00 48 8b 00",
+      0x0, 6, u2_chapter_activate_us, NULL},
 };
 const RuntimeGuestCallback *runtime_guest_callbacks(size_t *count) {
     *count=sizeof(guest_callbacks)/sizeof(*guest_callbacks);
     return guest_callbacks;
+}
+
+/* The button pictures for this controller: 1 PlayStation (DualShock, DualSense: the game's own),
+ * 2 Xbox (everything else; the buttons are named by position, so a Switch pad is shown as the
+ * Xbox layout). */
+static int prompts_pad_device(SDL_Gamepad *g) {
+    const SDL_GamepadType type=SDL_GetGamepadType(g);
+    if (type==SDL_GAMEPAD_TYPE_PS3 || type==SDL_GAMEPAD_TYPE_PS4 || type==SDL_GAMEPAD_TYPE_PS5) return 1;
+    return SDL_GetGamepadButtonLabel(g,SDL_GAMEPAD_BUTTON_SOUTH)==SDL_GAMEPAD_BUTTON_LABEL_CROSS ? 1 : 2;
 }
 
 static void sample_host(PadData *d) {
@@ -745,6 +966,8 @@ static void sample_host(PadData *d) {
     if (wheel>0) wheel_until_us[0]=now+80000;
     if (wheel<0) wheel_until_us[1]=now+80000;
     const bool *k=SDL_WasInit(SDL_INIT_VIDEO) ? SDL_GetKeyboardState(NULL) : NULL;
+    static int layout_logged;
+    if (k && !layout_logged) { layout_logged=1; log_layout_keys(); }
     if (g) {
         for (int a=0;a<16;++a) {
             const int b=input.pad[a];
@@ -773,6 +996,21 @@ static void sample_host(PadData *d) {
                         .y=touch_axis(y,942),.id=(uint8_t)finger};
                 }
             }
+        }
+    }
+    /* The device used last picks the button prompts: the game's PlayStation buttons or pictures
+     * of the bound keys (bbgpu_prompts_controller). A stick counts past half way, the mouse when
+     * it moves more than a few pixels. */
+    const int pad_used=g && (d->buttons || d->l2>60 || d->r2>60 || abs(d->left_x-128)>64 ||
+                             abs(d->left_y-128)>64 || abs(d->right_x-128)>64 || abs(d->right_y-128)>64);
+    int keys_used=mouse || wheel || (captured && SDL_fabsf(mdx)+SDL_fabsf(mdy)>3.0f);
+    for (int a=0;a<ACTIONS && !keys_used;++a) keys_used=action_down(a,k,mouse,now);
+    static int prompts_device=-1;
+    if (pad_used!=keys_used) {
+        const int device=pad_used ? prompts_pad_device(g) : 0;
+        if (device!=prompts_device) {
+            prompts_device=device;
+            bbgpu_prompts_controller(device);
         }
     }
     /* Keyboard and mouse, together with the controller. */
@@ -1009,6 +1247,7 @@ static ABI int32_t pad_close(int32_t handle) {
 static ABI int32_t pad_read_state(int32_t handle, PadData *data) {
     if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
     if (!data) return ERR_INVALID_ARG;
+    bbgpu_input_sample(); /* low latency mode: a new frame starts here and may wait (outside the lock) */
     pthread_mutex_lock(&lock);
     sample(data); ++reads;
     pthread_mutex_unlock(&lock);
@@ -1038,8 +1277,13 @@ static ABI int32_t pad_vibration(int32_t handle, const uint8_t *param) {
     if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
     if (!param) return ERR_INVALID_ARG;
     pthread_mutex_lock(&lock);
-    SDL_Gamepad *g=current_gamepad();
-    if (g) SDL_RumbleGamepad(g,(uint16_t)(param[0]*257),(uint16_t)(param[1]*257),1000);
+    SDL_Gamepad *g=input.pad_vibration ? current_gamepad() : NULL;
+    if (g) {
+        const unsigned strength=(unsigned)input.pad_vibration_strength;
+        const uint16_t low=(uint16_t)((param[0]*257u*strength+50u)/100u);
+        const uint16_t high=(uint16_t)((param[1]*257u*strength+50u)/100u);
+        SDL_RumbleGamepad(g,low,high,1000);
+    }
     pthread_mutex_unlock(&lock);
     return 0;
 }
@@ -1075,3 +1319,39 @@ static const RuntimeExport exports[]={
 };
 uintptr_t runtime_pad_resolve(const char *name) { return RUNTIME_LOOKUP(exports,name); }
 void runtime_pad_report(void) { printf("Runtime: pad reads=%zu, gamepad=%s\n",reads,gamepad ? SDL_GetGamepadName(gamepad) : "none"); }
+
+/* A loader command used by the launcher before the game starts: no Vulkan or guest memory. */
+int runtime_pad_tool(int test, int strength) {
+    const int already_ready=SDL_WasInit(SDL_INIT_GAMEPAD)!=0;
+    if (!already_ready && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        fprintf(stderr,"Controller detection failed: %s\n",SDL_GetError());
+        return 1;
+    }
+    int count=0;
+    SDL_JoystickID *ids=SDL_GetGamepads(&count);
+    SDL_Gamepad *pad=ids && count>0 ? SDL_OpenGamepad(ids[0]) : NULL;
+    SDL_free(ids);
+    if (!pad) {
+        puts("connected=0\nrumble=0");
+        if (!already_ready) SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+        return 0;
+    }
+    const char *name=SDL_GetGamepadName(pad);
+    const bool rumble=SDL_GetBooleanProperty(SDL_GetGamepadProperties(pad),
+                                             SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN,false);
+    puts("connected=1");
+    printf("name=%s\n",name ? name : "Game controller");
+    printf("rumble=%d\n",rumble ? 1 : 0);
+    if (test) {
+        if (strength<0) strength=0;
+        if (strength>100) strength=100;
+        const uint16_t amount=(uint16_t)((65535u*(unsigned)strength+50u)/100u);
+        const bool started=rumble && SDL_RumbleGamepad(pad,amount,amount,500);
+        if (started) SDL_Delay(500);
+        SDL_RumbleGamepad(pad,0,0,0);
+        printf("tested=%d\n",started ? 1 : 0);
+    }
+    SDL_CloseGamepad(pad);
+    if (!already_ready) SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    return 0;
+}
