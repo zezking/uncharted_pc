@@ -27,6 +27,91 @@ def language_code(value=''):
 
 TRANSLATIONS = {
     'es': {
+        'Keep playing to find out how to earn it.':
+        'Sigue jugando para descubrir cómo conseguirlo.',
+        'The pictures of buttons in menus and hints. Automatic shows your keys while you use the '
+        'keyboard or mouse, Xbox buttons after an Xbox (or other) controller, and the PlayStation '
+        'buttons after a PlayStation controller.':
+        'Las imágenes de los botones en los menús y las ayudas. Automático muestra tus teclas '
+        'mientras usas el teclado o el ratón, los botones de Xbox con un mando de Xbox (u otro), '
+        'y los botones de PlayStation con un mando de PlayStation.',
+        'Add collection to Steam': 'Añadir la colección a Steam', 'Adjust crop': 'Ajustar recorte',
+        'All': 'Todos', 'All files': 'Todos los archivos', 'Aspect ratio': 'Relación de aspecto',
+        'Cancel': 'Cancelar', 'Checking vibration support…': 'Comprobando la compatibilidad de vibración…',
+        'Connected · Vibration not supported': 'Conectado · Vibración no compatible',
+        'Connected · Vibration supported': 'Conectado · Vibración compatible',
+        'controller probe failed': 'fallo al probar el control', 'Controller vibration': 'Vibración del control',
+        'Could not clear the shader cache: {}': 'No se pudo borrar la caché de sombreadores: {}',
+        'Could not detect the controller: {}': 'No se pudo detectar el control: {}',
+        'Could not save the input configuration: {}': 'No se pudo guardar la configuración de entrada: {}',
+        'Could not stop the game: {}': 'No se pudo detener el juego: {}',
+        'Detect controller': 'Detectar el control', 'Detecting…': 'Detectando…',
+        'Each cheat only affects its own game; changes apply when the game starts.':
+        'Cada truco solo afecta a su propio juego; los cambios se aplican al iniciar el juego.',
+        'Every 5 seconds the log gets the frame rate, the slowest frame and how busy the GPU side of the port was. Turn it on before you report low FPS and send the log with where it happened.':
+        'Cada 5 segundos el registro recibe la tasa de fotogramas, el fotograma más lento y cuánto trabajó la parte de GPU del port. Actívalo antes de informar de FPS bajos y envía el registro con el lugar donde ocurrió.',
+        'Fixes that cost speed. Automatic turns each one on only where it helps; change one only when you see its problem.':
+        'Correcciones que cuestan velocidad. Automático activa cada una solo donde ayuda; cambia una solo si ves su problema.',
+        'Hero': 'Hero', 'Hidden trophy': 'Trofeo oculto',
+        'How far the camera turns for a mouse movement; 1.00 is the default. Drag the slider or type a number (0.1 to 10) for a faster turn.':
+        'Cuánto gira la cámara por un movimiento del ratón; 1.00 es el valor predeterminado. Arrastra el deslizador o escribe un número (0.1 a 10) para un giro más rápido.',
+        'Infinite Ammo': 'Munición infinita', 'Low latency': 'Baja latencia',
+        'No trophy list for this game. Set the game folder on the Game page (it needs sce_sys/trophy/trophy0N.trp).':
+        'No hay lista de trofeos para este juego. Configura la carpeta del juego en la página Juego (necesita sce_sys/trophy/trophy0N.trp).',
+        'NVIDIA Reflex on GeForce cards, AMD Anti-Lag 2 on Radeon cards (with a recent driver). The game waits to read the controller until the GPU is ready for the next frame, so what you press shows sooner. It helps most when the GPU is the limit; the FPS counter shows it when it is on.':
+        'NVIDIA Reflex en tarjetas GeForce, AMD Anti-Lag 2 en tarjetas Radeon (con un driver reciente). El juego espera para leer el control hasta que la GPU está lista para el siguiente fotograma, así que lo que pulsas se muestra antes. Ayuda más cuando la GPU es el límite; el contador de FPS lo muestra cuando está activado.',
+        'Only when the games are not in one collection folder (each dumped on its own). A game with a folder here is taken from it; the others from the collection folder above.':
+        'Solo cuando los juegos no están en una sola carpeta de colección (cada uno volcado por separado). Un juego con carpeta aquí se toma de ella; los demás, de la carpeta de colección de arriba.',
+        'Portrait': 'Vertical', 'Render resolution': 'Resolución de renderizado', 'Restore': 'Restaurar',
+        'Save changes': 'Guardar cambios', 'Shortcut icon': 'Icono del acceso directo',
+        'Shortcut name': 'Nombre del acceso directo', 'Show in the game': 'Mostrar en el juego',
+        'Speakers': 'Altavoces', 'Stopping the game…': 'Deteniendo el juego…',
+        'taskkill exited with code {}': 'taskkill terminó con el código {}', 'Testing…': 'Probando…',
+        'Test vibration': 'Probar vibración',
+        'The setting applies the next time the game starts.':
+        'La configuración se aplica la próxima vez que se inicie el juego.',
+        'The window the picture is shown in; fullscreen uses the screen. A picture of another size is scaled to fit (FSR 1 below when it is enlarged).':
+        'La ventana donde se muestra la imagen; en pantalla completa se usa la pantalla. Una imagen de otro tamaño se escala para encajar (FSR 1 por debajo cuando se agranda).',
+        'Trophies': 'Trofeos',
+        'Ultrawide screens: the games draw a wider view (more at the sides) instead of stretching the 16:9 picture. "The shape of the window or screen" follows the window size below, or the screen in fullscreen.':
+        'Pantallas ultrawide: los juegos dibujan una vista más ancha (más a los lados) en vez de estirar la imagen 16:9. "La forma de la ventana o pantalla" sigue el tamaño de la ventana de abajo, o la pantalla en pantalla completa.',
+        'Vertical position': 'Posición vertical', 'Vibration': 'Vibración',
+        'What the games are told the speakers are, which sets the choices in their Audio Output menu (stereo, 5.1, 7.1). Automatic follows the Windows speaker configuration of the default playback device; set it to 5.1 or 7.1 when the games only offer stereo.':
+        'Lo que se les dice a los juegos que son los altavoces, lo que fija las opciones de su menú de salida de audio (estéreo, 5.1, 7.1). Automático sigue la configuración de altavoces de Windows del dispositivo de reproducción predeterminado; ponlo en 5.1 o 7.1 cuando los juegos solo ofrezcan estéreo.',
+        'Write performance details to the log': 'Escribir detalles de rendimiento en el registro',
+        'Zoom': 'Zoom',
+        'Audio': 'Audio', 'Button pictures': 'Imágenes de los botones', 'Change image': 'Cambiar imagen',
+        'Cheats': 'Trucos', 'Choose image': 'Elegir imagen', 'Collection banner': 'Banner de la colección',
+        'Collection image': 'Imagen de la colección', 'Connect a controller, then detect again.':
+        'Conecta un control y vuelve a detectar.',
+        'Connected · Vibration test completed': 'Conectado · Prueba de vibración completada',
+        'Connected · Vibration test failed': 'Conectado · Prueba de vibración fallida',
+        "Continue and New Game go straight into the game: the game gets a local player name instead of 'signed out' and does not stop on the notice that friends' stats are not available. Nothing goes online.":
+        "Continuar y Nueva partida entran directo al juego: el juego recibe un nombre de jugador local en vez de 'signed out' y no se detiene en el aviso de que las estadísticas de amigos no están disponibles. Nada se conecta a internet.",
+        'Create shortcut': 'Crear acceso directo',
+        'Drag an image here or click Choose image.': 'Arrastra una imagen aquí o pulsa Elegir imagen.',
+        'Earned': 'Obtenido', 'Empty: the collection folder.': 'Vacío: la carpeta de la colección.',
+        'Every trophy is earned.': 'Todos los trofeos están obtenidos.', 'Fixes': 'Correcciones',
+        'Game controller': 'Control de juego', 'Header': 'Cabecera', 'Horizontal position': 'Posición horizontal',
+        'Image files': 'Archivos de imagen', 'Infinite Health': 'Salud infinita', 'Locked': 'Bloqueado',
+        'No controller detected': 'No se detectó ningún control', 'Not available': 'No disponible',
+        'Nothing here yet.': 'Aquí no hay nada todavía.', 'Original icon': 'Icono original',
+        'Separate game folders': 'Carpetas de juego separadas',
+        "Skip the friends' stats notice": 'Omitir el aviso de estadísticas de amigos', 'Status': 'Estado',
+        "Temporal anti-aliasing at the games' 1920 × 1080, with their own motion vectors: smoother edges and less shimmering than the games' own. DLSS needs a GeForce RTX; FSR 4 runs best on a Radeon RX 7000/9000 or a GeForce RTX 40/50. Intel XeSS runs on any GPU (best on Intel Arc).":
+        'Antialiasing temporal a los 1920 × 1080 de los juegos, con sus propios vectores de movimiento: bordes más suaves y menos parpadeo que el de los juegos. DLSS necesita una GeForce RTX; FSR 4 va mejor en una Radeon RX 7000/9000 o una GeForce RTX 40/50. Intel XeSS funciona en cualquier GPU (mejor en Intel Arc).',
+        'The folder of this game': 'La carpeta de este juego',
+        'The folder with eboot.bin, big2-ps4_Shipping.elf and big3-ps4_Shipping.elf. Leave it empty if every game has a folder of its own, below.':
+        'La carpeta con eboot.bin, big2-ps4_Shipping.elf y big3-ps4_Shipping.elf. Déjala vacía si cada juego tiene su propia carpeta, abajo.',
+        "The games' own trophy lists. A trophy shows here, and as a notice in the game, when you earn it.":
+        'Las listas de trofeos de los propios juegos. Un trofeo se muestra aquí, y como aviso en el juego, cuando lo consigues.',
+        "The size the games draw at, so a 1440p or 4K screen gets a sharper picture, not an enlarged 1080p one. It needs more graphics memory and a faster GPU; the games' GPU memory limits the largest size.":
+        'El tamaño al que dibujan los juegos, para que una pantalla 1440p o 4K tenga una imagen más nítida, no una de 1080p agrandada. Necesita más memoria gráfica y una GPU más rápida; la memoria GPU de los juegos limita el tamaño máximo.',
+        'This image could not be opened: {}': 'No se pudo abrir esta imagen: {}',
+        'Unavailable while the game is running.': 'No disponible mientras el juego está en ejecución.',
+        'Use one image and adjust each Steam format separately.': 'Usa una imagen y ajusta cada formato de Steam por separado.',
+        'Vibration intensity': 'Intensidad de vibración',
+        'bb-probe.exe was not found.': 'No se encontró bb-probe.exe.',
         'Automatic (Windows)': 'Automático (Windows)', 'Play': 'Jugar', 'Stop': 'Detener',
         'Game': 'Juego', 'Display': 'Pantalla', 'Controls': 'Controles', 'Advanced': 'Avanzado',
         'Log': 'Registro', 'Library': 'Biblioteca', 'Double-click a cover to launch':
@@ -142,6 +227,91 @@ TRANSLATIONS = {
         'by {}': 'por {}', 'see the Log page': 'consulta la página Registro',
     },
     'pt': {
+        'Keep playing to find out how to earn it.':
+        'Continue jogando para descobrir como obtê-lo.',
+        'The pictures of buttons in menus and hints. Automatic shows your keys while you use the '
+        'keyboard or mouse, Xbox buttons after an Xbox (or other) controller, and the PlayStation '
+        'buttons after a PlayStation controller.':
+        'As imagens dos botões nos menus e nas dicas. Automático mostra suas teclas enquanto você '
+        'usa o teclado ou o mouse, os botões do Xbox com um controle do Xbox (ou outro) e os '
+        'botões da PlayStation com um controle da PlayStation.',
+        'Add collection to Steam': 'Adicionar a coleção à Steam', 'Adjust crop': 'Ajustar corte',
+        'All': 'Todos', 'All files': 'Todos os arquivos', 'Aspect ratio': 'Proporção de aspecto',
+        'Cancel': 'Cancelar', 'Checking vibration support…': 'Verificando o suporte a vibração…',
+        'Connected · Vibration not supported': 'Conectado · Vibração não suportada',
+        'Connected · Vibration supported': 'Conectado · Vibração suportada',
+        'controller probe failed': 'falha ao testar o controle', 'Controller vibration': 'Vibração do controle',
+        'Could not clear the shader cache: {}': 'Não foi possível limpar o cache de shaders: {}',
+        'Could not detect the controller: {}': 'Não foi possível detectar o controle: {}',
+        'Could not save the input configuration: {}': 'Não foi possível salvar a configuração de entrada: {}',
+        'Could not stop the game: {}': 'Não foi possível parar o jogo: {}',
+        'Detect controller': 'Detectar o controle', 'Detecting…': 'Detectando…',
+        'Each cheat only affects its own game; changes apply when the game starts.':
+        'Cada cheat afeta apenas o seu próprio jogo; as alterações valem quando o jogo começa.',
+        'Every 5 seconds the log gets the frame rate, the slowest frame and how busy the GPU side of the port was. Turn it on before you report low FPS and send the log with where it happened.':
+        'A cada 5 segundos o registro recebe a taxa de quadros, o quadro mais lento e quanto a parte de GPU do port trabalhou. Ative antes de relatar FPS baixo e envie o registro com o local onde aconteceu.',
+        'Fixes that cost speed. Automatic turns each one on only where it helps; change one only when you see its problem.':
+        'Correções que custam velocidade. O Automático liga cada uma só onde ajuda; mude uma só se você ver o problema dela.',
+        'Hero': 'Hero', 'Hidden trophy': 'Troféu oculto',
+        'How far the camera turns for a mouse movement; 1.00 is the default. Drag the slider or type a number (0.1 to 10) for a faster turn.':
+        'O quanto a câmera gira por um movimento do mouse; 1.00 é o padrão. Arraste o controle deslizante ou digite um número (0.1 a 10) para um giro mais rápido.',
+        'Infinite Ammo': 'Munição infinita', 'Low latency': 'Baixa latência',
+        'No trophy list for this game. Set the game folder on the Game page (it needs sce_sys/trophy/trophy0N.trp).':
+        'Sem lista de troféus para este jogo. Defina a pasta do jogo na página Jogo (precisa de sce_sys/trophy/trophy0N.trp).',
+        'NVIDIA Reflex on GeForce cards, AMD Anti-Lag 2 on Radeon cards (with a recent driver). The game waits to read the controller until the GPU is ready for the next frame, so what you press shows sooner. It helps most when the GPU is the limit; the FPS counter shows it when it is on.':
+        'NVIDIA Reflex em placas GeForce, AMD Anti-Lag 2 em placas Radeon (com um driver recente). O jogo espera para ler o controle até a GPU estar pronta para o próximo quadro, então o que você pressiona aparece mais cedo. Ajuda mais quando a GPU é o limite; o contador de FPS mostra quando está ativo.',
+        'Only when the games are not in one collection folder (each dumped on its own). A game with a folder here is taken from it; the others from the collection folder above.':
+        'Somente quando os jogos não estão em uma única pasta de coleção (cada um extraído separadamente). Um jogo com pasta aqui é tirado dela; os outros, da pasta de coleção acima.',
+        'Portrait': 'Retrato', 'Render resolution': 'Resolução de renderização', 'Restore': 'Restaurar',
+        'Save changes': 'Salvar alterações', 'Shortcut icon': 'Ícone do atalho',
+        'Shortcut name': 'Nome do atalho', 'Show in the game': 'Mostrar no jogo',
+        'Speakers': 'Alto-falantes', 'Stopping the game…': 'Parando o jogo…',
+        'taskkill exited with code {}': 'taskkill saiu com o código {}', 'Testing…': 'Testando…',
+        'Test vibration': 'Testar vibração',
+        'The setting applies the next time the game starts.':
+        'A configuração vale na próxima vez que o jogo começar.',
+        'The window the picture is shown in; fullscreen uses the screen. A picture of another size is scaled to fit (FSR 1 below when it is enlarged).':
+        'A janela em que a imagem é mostrada; em tela cheia usa a tela. Uma imagem de outro tamanho é redimensionada para caber (FSR 1 abaixo quando é ampliada).',
+        'Trophies': 'Troféus',
+        'Ultrawide screens: the games draw a wider view (more at the sides) instead of stretching the 16:9 picture. "The shape of the window or screen" follows the window size below, or the screen in fullscreen.':
+        'Telas ultrawide: os jogos desenham uma visão mais larga (mais nas laterais) em vez de esticar a imagem 16:9. "O formato da janela ou tela" segue o tamanho da janela abaixo, ou a tela em tela cheia.',
+        'Vertical position': 'Posição vertical', 'Vibration': 'Vibração',
+        'What the games are told the speakers are, which sets the choices in their Audio Output menu (stereo, 5.1, 7.1). Automatic follows the Windows speaker configuration of the default playback device; set it to 5.1 or 7.1 when the games only offer stereo.':
+        'O que os jogos são informados que os alto-falantes são, o que define as opções no menu de saída de áudio deles (estéreo, 5.1, 7.1). O Automático segue a configuração de alto-falantes do Windows do dispositivo de reprodução padrão; ponha em 5.1 ou 7.1 quando os jogos só oferecerem estéreo.',
+        'Write performance details to the log': 'Escrever detalhes de desempenho no registro',
+        'Zoom': 'Zoom',
+        'Audio': 'Áudio', 'Button pictures': 'Imagens dos botões', 'Change image': 'Alterar imagem',
+        'Cheats': 'Cheats', 'Choose image': 'Escolher imagem', 'Collection banner': 'Banner da coleção',
+        'Collection image': 'Imagem da coleção', 'Connect a controller, then detect again.':
+        'Conecte um controle e detecte novamente.',
+        'Connected · Vibration test completed': 'Conectado · Teste de vibração concluído',
+        'Connected · Vibration test failed': 'Conectado · Teste de vibração falhou',
+        "Continue and New Game go straight into the game: the game gets a local player name instead of 'signed out' and does not stop on the notice that friends' stats are not available. Nothing goes online.":
+        "Continuar e Novo jogo entram direto no jogo: o jogo recebe um nome de jogador local em vez de 'signed out' e não para no aviso de que as estatísticas de amigos não estão disponíveis. Nada vai online.",
+        'Create shortcut': 'Criar atalho',
+        'Drag an image here or click Choose image.': 'Arraste uma imagem aqui ou clique em Escolher imagem.',
+        'Earned': 'Conquistado', 'Empty: the collection folder.': 'Vazio: a pasta da coleção.',
+        'Every trophy is earned.': 'Todos os troféus foram conquistados.', 'Fixes': 'Correções',
+        'Game controller': 'Controle de jogo', 'Header': 'Cabeçalho', 'Horizontal position': 'Posição horizontal',
+        'Image files': 'Arquivos de imagem', 'Infinite Health': 'Vida infinita', 'Locked': 'Bloqueado',
+        'No controller detected': 'Nenhum controle detectado', 'Not available': 'Indisponível',
+        'Nothing here yet.': 'Nada aqui ainda.', 'Original icon': 'Ícone original',
+        'Separate game folders': 'Pastas de jogo separadas',
+        "Skip the friends' stats notice": 'Pular o aviso de estatísticas de amigos', 'Status': 'Status',
+        "Temporal anti-aliasing at the games' 1920 × 1080, with their own motion vectors: smoother edges and less shimmering than the games' own. DLSS needs a GeForce RTX; FSR 4 runs best on a Radeon RX 7000/9000 or a GeForce RTX 40/50. Intel XeSS runs on any GPU (best on Intel Arc).":
+        'Antialiasing temporal no 1920 × 1080 dos jogos, com os vetores de movimento deles: bordas mais suaves e menos cintilação que a dos jogos. DLSS precisa de uma GeForce RTX; FSR 4 vai melhor em uma Radeon RX 7000/9000 ou GeForce RTX 40/50. Intel XeSS roda em qualquer GPU (melhor na Intel Arc).',
+        'The folder of this game': 'A pasta deste jogo',
+        'The folder with eboot.bin, big2-ps4_Shipping.elf and big3-ps4_Shipping.elf. Leave it empty if every game has a folder of its own, below.':
+        'A pasta com eboot.bin, big2-ps4_Shipping.elf e big3-ps4_Shipping.elf. Deixe vazia se cada jogo tem uma pasta própria, abaixo.',
+        "The games' own trophy lists. A trophy shows here, and as a notice in the game, when you earn it.":
+        'As listas de troféus dos próprios jogos. Um troféu aparece aqui, e como aviso no jogo, quando você o conquista.',
+        "The size the games draw at, so a 1440p or 4K screen gets a sharper picture, not an enlarged 1080p one. It needs more graphics memory and a faster GPU; the games' GPU memory limits the largest size.":
+        'O tamanho em que os jogos desenham, para que uma tela 1440p ou 4K tenha uma imagem mais nítida, não uma de 1080p ampliada. Precisa de mais memória gráfica e uma GPU mais rápida; a memória de GPU dos jogos limita o tamanho máximo.',
+        'This image could not be opened: {}': 'Não foi possível abrir esta imagem: {}',
+        'Unavailable while the game is running.': 'Indisponível enquanto o jogo está em execução.',
+        'Use one image and adjust each Steam format separately.': 'Use uma imagem e ajuste cada formato da Steam separadamente.',
+        'Vibration intensity': 'Intensidade da vibração',
+        'bb-probe.exe was not found.': 'bb-probe.exe não foi encontrado.',
         'Automatic (Windows)': 'Automático (Windows)', 'Play': 'Jogar', 'Stop': 'Parar',
         'Game': 'Jogo', 'Display': 'Tela', 'Controls': 'Controles', 'Advanced': 'Avançado',
         'Log': 'Registro', 'Library': 'Biblioteca', 'Double-click a cover to launch':
@@ -256,6 +426,91 @@ TRANSLATIONS = {
         'by {}': 'por {}', 'see the Log page': 'consulte a página Registro',
     },
     'fr': {
+        'Keep playing to find out how to earn it.':
+        'Continuez à jouer pour découvrir comment l’obtenir.',
+        'The pictures of buttons in menus and hints. Automatic shows your keys while you use the '
+        'keyboard or mouse, Xbox buttons after an Xbox (or other) controller, and the PlayStation '
+        'buttons after a PlayStation controller.':
+        'Les images des boutons dans les menus et les astuces. Automatique affiche vos touches '
+        'quand vous utilisez le clavier ou la souris, les boutons Xbox avec une manette Xbox '
+        '(ou une autre), et les boutons PlayStation avec une manette PlayStation.',
+        'Add collection to Steam': 'Ajouter la collection à Steam', 'Adjust crop': 'Ajuster le recadrage',
+        'All': 'Tous', 'All files': 'Tous les fichiers', 'Aspect ratio': 'Format d’image',
+        'Cancel': 'Annuler', 'Checking vibration support…': 'Vérification de la prise en charge des vibrations…',
+        'Connected · Vibration not supported': 'Connecté · Vibrations non prises en charge',
+        'Connected · Vibration supported': 'Connecté · Vibrations prises en charge',
+        'controller probe failed': 'échec de la détection de la manette', 'Controller vibration': 'Vibrations de la manette',
+        'Could not clear the shader cache: {}': 'Impossible de vider le cache de shaders : {}',
+        'Could not detect the controller: {}': 'Impossible de détecter la manette : {}',
+        'Could not save the input configuration: {}': 'Impossible d’enregistrer la configuration des entrées : {}',
+        'Could not stop the game: {}': 'Impossible d’arrêter le jeu : {}',
+        'Detect controller': 'Détecter la manette', 'Detecting…': 'Détection…',
+        'Each cheat only affects its own game; changes apply when the game starts.':
+        'Chaque code de triche ne concerne que son jeu ; les changements s’appliquent au lancement du jeu.',
+        'Every 5 seconds the log gets the frame rate, the slowest frame and how busy the GPU side of the port was. Turn it on before you report low FPS and send the log with where it happened.':
+        'Toutes les 5 secondes, le journal reçoit la fréquence d’images, l’image la plus lente et l’activité du côté GPU du port. Activez-le avant de signaler des FPS bas et envoyez le journal avec l’endroit où c’est arrivé.',
+        'Fixes that cost speed. Automatic turns each one on only where it helps; change one only when you see its problem.':
+        'Corrections qui coûtent de la vitesse. Automatique active chacune uniquement là où elle aide ; n’en changez une que si vous voyez son problème.',
+        'Hero': 'Hero', 'Hidden trophy': 'Trophée caché',
+        'How far the camera turns for a mouse movement; 1.00 is the default. Drag the slider or type a number (0.1 to 10) for a faster turn.':
+        'De combien la caméra tourne pour un mouvement de la souris ; 1.00 est la valeur par défaut. Faites glisser le curseur ou tapez un nombre (0.1 à 10) pour un mouvement plus rapide.',
+        'Infinite Ammo': 'Munitions infinies', 'Low latency': 'Faible latence',
+        'No trophy list for this game. Set the game folder on the Game page (it needs sce_sys/trophy/trophy0N.trp).':
+        'Aucune liste de trophées pour ce jeu. Définissez le dossier du jeu sur la page Jeu (il faut sce_sys/trophy/trophy0N.trp).',
+        'NVIDIA Reflex on GeForce cards, AMD Anti-Lag 2 on Radeon cards (with a recent driver). The game waits to read the controller until the GPU is ready for the next frame, so what you press shows sooner. It helps most when the GPU is the limit; the FPS counter shows it when it is on.':
+        'NVIDIA Reflex sur les cartes GeForce, AMD Anti-Lag 2 sur les cartes Radeon (avec un pilote récent). Le jeu attend que le GPU soit prêt pour l’image suivante avant de lire la manette, donc ce que vous pressez s’affiche plus tôt. Cela aide surtout quand le GPU est la limite ; le compteur de FPS le montre quand c’est activé.',
+        'Only when the games are not in one collection folder (each dumped on its own). A game with a folder here is taken from it; the others from the collection folder above.':
+        'Uniquement quand les jeux ne sont pas dans un seul dossier de collection (chacun extrait séparément). Un jeu avec un dossier ici est pris depuis celui-ci ; les autres depuis le dossier de collection ci-dessus.',
+        'Portrait': 'Portrait', 'Render resolution': 'Résolution de rendu', 'Restore': 'Restaurer',
+        'Save changes': 'Enregistrer les modifications', 'Shortcut icon': 'Icône du raccourci',
+        'Shortcut name': 'Nom du raccourci', 'Show in the game': 'Afficher dans le jeu',
+        'Speakers': 'Haut-parleurs', 'Stopping the game…': 'Arrêt du jeu…',
+        'taskkill exited with code {}': 'taskkill s’est terminé avec le code {}', 'Testing…': 'Test…',
+        'Test vibration': 'Tester les vibrations',
+        'The setting applies the next time the game starts.':
+        'Le réglage s’applique au prochain lancement du jeu.',
+        'The window the picture is shown in; fullscreen uses the screen. A picture of another size is scaled to fit (FSR 1 below when it is enlarged).':
+        'La fenêtre où l’image est affichée ; en plein écran, c’est l’écran. Une image d’une autre taille est mise à l’échelle pour tenir (FSR 1 en dessous quand elle est agrandie).',
+        'Trophies': 'Trophées',
+        'Ultrawide screens: the games draw a wider view (more at the sides) instead of stretching the 16:9 picture. "The shape of the window or screen" follows the window size below, or the screen in fullscreen.':
+        'Écrans ultra-larges : les jeux dessinent une vue plus large (plus sur les côtés) au lieu d’étirer l’image 16:9. « La forme de la fenêtre ou de l’écran » suit la taille de la fenêtre ci-dessous, ou l’écran en plein écran.',
+        'Vertical position': 'Position verticale', 'Vibration': 'Vibrations',
+        'What the games are told the speakers are, which sets the choices in their Audio Output menu (stereo, 5.1, 7.1). Automatic follows the Windows speaker configuration of the default playback device; set it to 5.1 or 7.1 when the games only offer stereo.':
+        'Ce que les jeux croient être les haut-parleurs, ce qui fixe les choix de leur menu de sortie audio (stéréo, 5.1, 7.1). Automatique suit la configuration des haut-parleurs Windows du périphérique de lecture par défaut ; réglez sur 5.1 ou 7.1 quand les jeux ne proposent que la stéréo.',
+        'Write performance details to the log': 'Écrire les détails de performance dans le journal',
+        'Zoom': 'Zoom',
+        'Audio': 'Audio', 'Button pictures': 'Images des boutons', 'Change image': 'Changer l’image',
+        'Cheats': 'Codes de triche', 'Choose image': 'Choisir une image', 'Collection banner': 'Bannière de la collection',
+        'Collection image': 'Image de la collection', 'Connect a controller, then detect again.':
+        'Branchez une manette, puis détectez à nouveau.',
+        'Connected · Vibration test completed': 'Connecté · Test des vibrations terminé',
+        'Connected · Vibration test failed': 'Connecté · Test des vibrations échoué',
+        "Continue and New Game go straight into the game: the game gets a local player name instead of 'signed out' and does not stop on the notice that friends' stats are not available. Nothing goes online.":
+        "Continuer et Nouvelle partie entrent directement dans le jeu : le jeu reçoit un nom de joueur local au lieu de 'signed out' et ne s’arrête pas sur l’avis que les statistiques d’amis ne sont pas disponibles. Rien ne va en ligne.",
+        'Create shortcut': 'Créer un raccourci',
+        'Drag an image here or click Choose image.': 'Faites glisser une image ici ou cliquez sur Choisir une image.',
+        'Earned': 'Obtenu', 'Empty: the collection folder.': 'Vide : le dossier de la collection.',
+        'Every trophy is earned.': 'Tous les trophées sont obtenus.', 'Fixes': 'Corrections',
+        'Game controller': 'Manette de jeu', 'Header': 'En-tête', 'Horizontal position': 'Position horizontale',
+        'Image files': 'Fichiers d’image', 'Infinite Health': 'Santé infinie', 'Locked': 'Verrouillé',
+        'No controller detected': 'Aucune manette détectée', 'Not available': 'Indisponible',
+        'Nothing here yet.': 'Rien ici pour l’instant.', 'Original icon': 'Icône d’origine',
+        'Separate game folders': 'Dossiers de jeu séparés',
+        "Skip the friends' stats notice": 'Passer l’avis des statistiques d’amis', 'Status': 'Statut',
+        "Temporal anti-aliasing at the games' 1920 × 1080, with their own motion vectors: smoother edges and less shimmering than the games' own. DLSS needs a GeForce RTX; FSR 4 runs best on a Radeon RX 7000/9000 or a GeForce RTX 40/50. Intel XeSS runs on any GPU (best on Intel Arc).":
+        'Anticrénelage temporel au 1920 × 1080 des jeux, avec leurs propres vecteurs de mouvement : bords plus lisses et moins de scintillement que celui des jeux. DLSS demande une GeForce RTX ; FSR 4 tourne mieux sur une Radeon RX 7000/9000 ou une GeForce RTX 40/50. Intel XeSS fonctionne sur tout GPU (mieux sur Intel Arc).',
+        'The folder of this game': 'Le dossier de ce jeu',
+        'The folder with eboot.bin, big2-ps4_Shipping.elf and big3-ps4_Shipping.elf. Leave it empty if every game has a folder of its own, below.':
+        'Le dossier avec eboot.bin, big2-ps4_Shipping.elf et big3-ps4_Shipping.elf. Laissez-le vide si chaque jeu a son propre dossier, ci-dessous.',
+        "The games' own trophy lists. A trophy shows here, and as a notice in the game, when you earn it.":
+        'Les listes de trophées des jeux eux-mêmes. Un trophée s’affiche ici, et en avis dans le jeu, quand vous l’obtenez.',
+        "The size the games draw at, so a 1440p or 4K screen gets a sharper picture, not an enlarged 1080p one. It needs more graphics memory and a faster GPU; the games' GPU memory limits the largest size.":
+        'La taille à laquelle les jeux dessinent, pour qu’un écran 1440p ou 4K ait une image plus nette, pas une image 1080p agrandie. Cela demande plus de mémoire graphique et un GPU plus rapide ; la mémoire GPU des jeux limite la plus grande taille.',
+        'This image could not be opened: {}': 'Impossible d’ouvrir cette image : {}',
+        'Unavailable while the game is running.': 'Indisponible pendant que le jeu tourne.',
+        'Use one image and adjust each Steam format separately.': 'Utilisez une image et ajustez chaque format Steam séparément.',
+        'Vibration intensity': 'Intensité des vibrations',
+        'bb-probe.exe was not found.': 'bb-probe.exe n’a pas été trouvé.',
         'Automatic (Windows)': 'Automatique (Windows)', 'Play': 'Jouer', 'Stop': 'Arrêter',
         'Game': 'Jeu', 'Display': 'Affichage', 'Controls': 'Commandes', 'Advanced': 'Avancé',
         'Log': 'Journal', 'Library': 'Bibliothèque', 'Double-click a cover to launch':
