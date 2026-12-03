@@ -166,6 +166,27 @@ build and run on Linux and adds the mod support. Built on
 DLSS bridge come from
 [IFreemz/shadPS4-Bloodborne-DLSS-FSR](https://github.com/IFreemz/shadPS4-Bloodborne-DLSS-FSR).
 Thanks to Mindro for the shadPS4 Uncharted build that showed which problems to look for.
+<<<<<<< HEAD
+=======
+Several fixes come from BilalReloaded's
+[Uncharted port](https://github.com/bc160201983/Uncharted-The-Nathan-Drake-Collection-PC-port)
+(GPL v2): the Uncharted 3 cloth solver barriers (Sully's shirt), guest memory committed as the
+game allocates it (error 1450), the Uncharted 3 look-at reset and the garbage descriptor fixes.
+Many of the 0.3.10 fixes were found and made by drakolordx7 in the
+[community build](https://github.com/drakolordx7/uncharted_pc), and the FSR 3 frame generation
+memory leak fix is from Mevlock, the NVIDIA crash fix above 55 FPS (large compute
+workgroups) from Umar-Qayyum-dev.
+Most 0.3.11 fixes come from Mevlock's [dev builds](https://github.com/Mevlock/uncharted_pc-dev).
+The 0.3.12 fixes are pull requests by Jhojan Jiménez, FerManjarres, dbcalo and mato215, and picks
+from drakolordx7's community build (Mevlock, Alex, iannitram).
+0.3.13: the Uncharted 3 sinking characters fix is drakolordx7's, the Quit game button dbcalo's.
+0.3.14: crash, freeze and speed fixes from Mevlock's dev builds, drakolordx7's community build and
+Lalit Shankar Chowdhury; the job guard for 1.02 games follows BilalReloaded's port.
+0.3.15: speed-ups from mato215 (#803, #804) and DarkBl4zer (#827), fixes from Mevlock's dev builds.
+0.3.16: shader, barrier and CPU fixes from Umar-Qayyum-dev (#697 and his fork); from
+BilalReloaded's port the 2 MB memory views, video memory give-back, readback guard, red zone and
+linked-file fixes; DarkBl4zer's #824, #841, #844 and #859.
+>>>>>>> upstream/main
 
 Also used: [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) and the AMD FidelityFX SDK (FSR),
 FSR 4 assets from [FireBurn/Q2RTX](https://github.com/FireBurn/Q2RTX), the

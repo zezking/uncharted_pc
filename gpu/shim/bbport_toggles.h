@@ -16,6 +16,8 @@ extern "C" [[noreturn]] void bb_longjmp(sigjmp_buf buffer, int value);
 #endif
 
 extern "C" std::uint64_t runtime_disabled_optimizations;
+/// bbport: the second number in BB_TOGGLE_FILE (BbToggle::Disabled2).
+extern "C" std::uint64_t runtime_disabled_optimizations2;
 /// Recovery point for speculative guest memory reads on this thread (runtime_memory.c).
 extern "C" __thread sigjmp_buf* runtime_fault_recover;
 
@@ -81,6 +83,9 @@ enum : std::uint64_t {
     UntrackedStreamReads = 1ull << 58,
     /// One upscaler frame start per frame (Uncharted draws twice into its display buffer).
     OneFrameStart = 1ull << 59,
+    InterleavedWriteRanges = 1ull << 60, ///< written interleaved views: tracked up to the records' end
+    TrackerCap = 1ull << 61, ///< dispatches flush barriers once the tracker holds many ranges
+    SleepingWaits = 1ull << 62, ///< waits on atomics sleep (WaitOnAddress, bbport_wait.h)
     /// TextureCache::GetSampler answers repeated samplers from a per-thread table within a GC
     /// tick (no hash, no lock): ~5% of the draw recording thread in U1 chapter 2.
     SamplerMemo = 1ull << 63,
@@ -88,6 +93,28 @@ enum : std::uint64_t {
 };
 inline bool Disabled(std::uint64_t bit) {
     return (__atomic_load_n(&runtime_disabled_optimizations, __ATOMIC_RELAXED) & bit) != 0;
+}
+
+/// Toggles in the second number of BB_TOGGLE_FILE ("mask mask2"; the first 64 bits are used).
+enum : std::uint64_t {
+    TextureSetExact = 1, ///< memoized texture sets of exact images survive (un)registrations
+    // Issue #764 (U1 "Sanctuary?" with bodies on the ground, 60 Hz; PR #824): on by default
+    // (bit set: off).
+    /// A compute ring's fences (ReleaseMem, WriteData) wait for the host copies and raycaster
+    /// landings of compute rings only, not the graphics ring's (rings do not order each other on a
+    /// PS4). 46 -> 51 FPS.
+    AscSkipGfxWaits = 2,
+    /// The mesh raycaster's compute chain and the body skinning it reads are submitted on another
+    /// queue of the graphics family, so its results no longer wait behind the frame being rendered
+    /// (Scheduler::BeginChainDispatch; BB_ASYNC_CHAIN=0: no such queue). 52 -> 58 FPS.
+    AsyncChain = 4,
+    /// A compute ring drains the draw pipe only before the packets that wait on memory the guest
+    /// sees (WaitRegMem, MemSemaphore, Rewind); its ReleaseMem and WriteData run in order on the
+    /// draw recording thread like the graphics ring's (~33000 drains a second before). 56 -> 60 FPS.
+    AscLazyDrain = 8,
+};
+inline bool Disabled2(std::uint64_t bit) {
+    return (__atomic_load_n(&runtime_disabled_optimizations2, __ATOMIC_RELAXED) & bit) != 0;
 }
 } // namespace BbToggle
 
