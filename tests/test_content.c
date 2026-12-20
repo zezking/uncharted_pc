@@ -3,6 +3,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
+/* runtime_content.c reports fatal errors through runtime_quit (probe.c, not linked here). */
+void runtime_quit(int code) { exit(code); }
 typedef int32_t (ABI *Module)(uint16_t);
 typedef int32_t (ABI *Init)(const void *,void *);
 typedef int32_t (ABI *Param)(uint32_t,int32_t *);

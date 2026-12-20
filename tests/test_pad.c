@@ -18,6 +18,19 @@ uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *n
     (void)table; (void)count; (void)name;
     return 0;
 }
+void bbgpu_input_sample(void) {}
+int runtime_memory_is_mapped(uintptr_t address, uint64_t size) { (void)address; (void)size; return 0; }
+_Thread_local int runtime_ndgi_open;
+#define TEST_CHECKPOINT_FRAME(fn) \
+    void __attribute__((ms_abi)) fn(uint64_t rdi, uint64_t rsi, uint64_t image, uint64_t r14, const RuntimeGuestRegs *regs) { \
+        (void)rdi; (void)rsi; (void)image; (void)r14; (void)regs; \
+    }
+TEST_CHECKPOINT_FRAME(runtime_checkpoint_frame_eu)
+TEST_CHECKPOINT_FRAME(runtime_checkpoint_frame_us)
+TEST_CHECKPOINT_FRAME(runtime_checkpoint_frame_u1_eu)
+TEST_CHECKPOINT_FRAME(runtime_checkpoint_frame_u1_us)
+TEST_CHECKPOINT_FRAME(runtime_checkpoint_frame_u2_eu)
+TEST_CHECKPOINT_FRAME(runtime_checkpoint_frame_u2_us)
 
 static bool SDLCALL rumble(void *userdata, Uint16 low, Uint16 high) {
     (void)userdata;
