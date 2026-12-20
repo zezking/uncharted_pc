@@ -166,8 +166,6 @@ build and run on Linux and adds the mod support. Built on
 DLSS bridge come from
 [IFreemz/shadPS4-Bloodborne-DLSS-FSR](https://github.com/IFreemz/shadPS4-Bloodborne-DLSS-FSR).
 Thanks to Mindro for the shadPS4 Uncharted build that showed which problems to look for.
-<<<<<<< HEAD
-=======
 Several fixes come from BilalReloaded's
 [Uncharted port](https://github.com/bc160201983/Uncharted-The-Nathan-Drake-Collection-PC-port)
 (GPL v2): the Uncharted 3 cloth solver barriers (Sully's shirt), guest memory committed as the
@@ -186,7 +184,6 @@ Lalit Shankar Chowdhury; the job guard for 1.02 games follows BilalReloaded's po
 0.3.16: shader, barrier and CPU fixes from Umar-Qayyum-dev (#697 and his fork); from
 BilalReloaded's port the 2 MB memory views, video memory give-back, readback guard, red zone and
 linked-file fixes; DarkBl4zer's #824, #841, #844 and #859.
->>>>>>> upstream/main
 
 Also used: [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) and the AMD FidelityFX SDK (FSR),
 FSR 4 assets from [FireBurn/Q2RTX](https://github.com/FireBurn/Q2RTX), the
