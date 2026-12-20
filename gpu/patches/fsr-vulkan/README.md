@@ -9,8 +9,12 @@ when they are not applied yet:
   statistics of each pass) in the FSR 4 provider, rebased onto the multi-variant
   provider (v07/4.1.2/4.1.2-lite) and labelled per variant pass roles.
 - `0002-...`: `#include <mutex>` in the FFX Vulkan backend; libc++ (the Windows MSYS2 CLANG64
-  build) does not include it transitively, and upstream's new portability-header fix
+  build) does not include it transitively; upstream's portability-header fix (2696d57)
   only covers non-Windows builds.
+- `0004-...`: FSR 3.1 frame generation with HDR10 output: the frames are `A2B10G10R10` (FFX
+  `R10G10B10A2_UNORM`), a format neither the frame generation wrapper nor the bridge mapped, so
+  the context was refused ("FSR 3.1 frame generation context creation failed") and FSR 3 frame
+  generation stayed off whenever HDR was on (Mevlock a3e4ea92). Applies cleanly on 3838710.
 
 Dropped upstream (no longer patched):
 - FSR 3.1 frame generation frame tagging/retire (was 0003) is fixed in 3838710.
